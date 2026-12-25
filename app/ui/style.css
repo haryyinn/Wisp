@@ -197,6 +197,21 @@ dialog > div:last-child { display: flex; justify-content: space-between; margin-
 #mode span { display: block; padding: 3px 10px; border-radius: 7px; color: var(--muted); }
 #mode input:checked + span { background: var(--raised); color: var(--text); font-weight: 600; }
 #mode input:focus-visible + span { outline: 2px solid var(--accent); }
+#talk { display: grid; place-items: center; width: 30px; height: 30px; margin: 0 6px 0 auto; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+#talk:hover { background: var(--raised); color: var(--text); }
+#talk.on { background: var(--danger); color: var(--page); }
+#talk svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#talk rect { fill: currentColor; }
+#listening { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 8px 6px 14px; border-radius: 10px; background: var(--raised); font-size: 13px; }
+#listening[hidden], #talk[hidden] { display: none; }
+#listening button { margin-left: auto; padding: 3px 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 13px; }
+#listening button:hover { color: var(--text); }
+#listening .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+#listening.on .dot { background: var(--danger); }
+#level { display: none; align-items: center; gap: 3px; height: 18px; --loud: 0; }
+.on #level { display: flex; }
+#level i { width: 3px; height: calc(3px + 15px * var(--loud) * var(--share)); border-radius: 2px; background: var(--danger); transition: height 0.1s; --share: 0.5; }
+#level i:nth-child(even) { --share: 0.8; } #level i:nth-child(3) { --share: 1; }
 #send { min-width: 68px; padding: 5px 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; }
 #send.stop { background: var(--raised); color: var(--text); }
 
@@ -227,5 +242,6 @@ dialog > div:last-child { display: flex; justify-content: space-between; margin-
 .small #box { display: flex; align-items: end; gap: 6px; padding: 5px 5px 5px 13px; border-radius: 18px; }
 .small #input { max-height: 90px; padding: 3px 0; }
 .small #controls { margin: 0; }
+.small #talk { margin: 0 4px 0 0; }
 .small #send { min-width: 0; padding: 4px 13px; border-radius: 99px; }
 .small #send:not(.stop) { background: var(--name); color: #fff; }

@@ -18,6 +18,7 @@ import store
 import tools
 from companion import Companion
 from model import EFFORT, Model, ModelError
+from voice import Voice
 
 PAGE = Path(__file__).resolve().parent / "ui" / "index.html"
 THEMES = {"system": None, "light": AppKit.NSAppearanceNameAqua, "dark": AppKit.NSAppearanceNameDarkAqua}
@@ -34,6 +35,7 @@ class Api:
         self._status, self._doing = "asleep", None
         self._companion = None
         self._model = Model(self._set_status)
+        self._voice, self._small_asked = Voice(self._voice_news), False
 
     def status(self):
         return self._status
@@ -74,12 +76,33 @@ class Api:
         self._card_id, self._decision = secrets.token_hex(8), Future()
         if self._model.cancelled.is_set():
             return False
-        self._send_to_page("card", chat_id=chat_id, piece={**card, "id": self._card_id})
         self._now("waiting")
+        self._voice.cancel()  # from here until the click nothing is heard
+        self._send_to_page("card", chat_id=chat_id, piece={**card, "id": self._card_id})
         agreed = self._decision.result()
         self._send_to_page("decided", chat_id=chat_id, piece="")
         self._now("working" if agreed else "thinking")
         return agreed
+
+    def listen(self, small=False):
+        """The user pressed the microphone. Talking interrupts an answer, but never touches an approval card."""
+        if store.settings()["voice"] != "on" or self._doing == "waiting":
+            return
+        if self._answering.locked():
+            self.stop()
+        self._small_asked = small is True
+        self._voice.listen()
+
+    def finish_listening(self):
+        self._voice.finish()
+
+    def stop_listening(self):
+        self._voice.cancel()
+
+    def _voice_news(self, event, details):
+        """What was said goes to the page that asked, which sends it like a typed message. A card can only be clicked."""
+        if self._doing != "waiting":
+            self._send_to_page("voice", event=event, small=self._small_asked, **details)
 
     def send(self, chat_id, text, mode):
         """Save the message and start answering. The answer arrives through receive() in app.js."""
@@ -175,6 +198,12 @@ class Api:
         store.save_setting("internet", "on" if on is True else "off")
         self._send_to_page("settings")
 
+    def change_voice(self, on):
+        store.save_setting("voice", "on" if on is True else "off")
+        if on is not True:
+            self._voice.quit()
+        self._send_to_page("settings")
+
     def change_manner(self, choices):
         """How it talks, and what the two of you call each other."""
         for name, longest in LONGEST.items():
@@ -239,6 +268,7 @@ class Api:
         small, self._window, self._small = self._small, None, None
         self.stop()
         self._model.quit()
+        self._voice.quit()
         if small:
             small.destroy()
 

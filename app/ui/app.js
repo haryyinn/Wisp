@@ -190,6 +190,8 @@ function receive(event) {
     if (!small) api.companion().then((ready) => { if (ready) find("settings-button").click(); });
   } else if (event.kind === "settings") {
     personalise();
+  } else if (event.kind === "voice") {
+    if (event.small === small) hear(event);
   } else {
     if (!live) { // the question was asked in the other window
       startLive(event.chat_id);
@@ -259,6 +261,51 @@ function notify(text) {
   find("notice").textContent = text;
 }
 
+// ---------- Voice ----------
+
+let talking = ""; // "", then "Listening" while the microphone is on, then "Writing it down"
+let pressed = 0;  // when the microphone button went down, to tell holding from clicking
+
+function startTalking() {
+  if (live?.card) return notify("Answer the card first. It needs a click.");
+  notify("");
+  wake();
+  api.listen(small);
+}
+
+// News from the microphone. What was said is sent exactly like a typed message.
+function hear({ event, text, value }) {
+  if (event === "level") {
+    find("level").style.setProperty("--loud", value);
+    return;
+  }
+  talking = { listening: "Listening", hearing: "Writing it down" }[event] || "";
+  find("listening").hidden = !talking;
+  find("listening-text").textContent = talking;
+  find("listening").classList.toggle("on", talking === "Listening");
+  find("talk").classList.toggle("on", talking === "Listening");
+  find("talk").setAttribute("aria-label", talking === "Listening" ? "Done talking" : "Talk");
+  if (event === "problem") notify(text);
+  if (event === "heard" && !text) notify("I did not hear anything. Try again a little closer to the microphone.");
+  if (event === "heard" && text) {
+    if (live) { find("input").value = text; resizeInput(); } // the last answer has not quite stopped
+    else send(text);
+  }
+}
+
+find("talk").onpointerdown = () => {
+  if (talking === "Listening") return api.finish_listening();
+  pressed = Date.now();
+  startTalking();
+};
+window.addEventListener("pointerup", () => {
+  if (pressed && Date.now() - pressed > 500) api.finish_listening(); // it was held
+  pressed = 0;
+});
+find("talk").onclick = (event) => { if (!event.detail) talking === "Listening" ? api.finish_listening() : startTalking(); }; // the keyboard
+find("stop-listening").onclick = () => api.stop_listening();
+find("voice").onchange = (event) => api.change_voice(event.target.checked);
+
 // ---------- Folders ----------
 
 async function showFolders(problem = "") {
@@ -284,12 +331,13 @@ find("close-folders").onclick = () => find("folders").close();
 
 // Greets the user by name. Both windows do this at the start and whenever the settings change.
 async function personalise() {
-  const { call_me, name, creature, internet } = await api.settings();
+  const { call_me, name, creature, internet, voice } = await api.settings();
   find("privacy").textContent = internet === "on" ? "Your chats and files stay on this Mac. Only search words go out." : "Everything you type stays on this Mac.";
   find("hello").textContent = `Hey${call_me ? ` ${call_me}` : ""}! What are we doing today?`;
   find("input").placeholder = `Message ${name}`;
   find("name-tag").textContent = name;
   document.body.dataset.creature = creature;
+  find("talk").hidden = voice !== "on";
 }
 
 function choice(name, value, label, checked) {
@@ -303,7 +351,8 @@ function choice(name, value, label, checked) {
 }
 
 async function showSettings() {
-  const { theme, tone, tones, internet, ...chosen } = await api.settings();
+  const { theme, tone, tones, internet, voice, ...chosen } = await api.settings();
+  find("voice").checked = voice === "on";
   find("internet").checked = internet === "on";
   document.querySelector(`[name=theme][value=${theme}]`).checked = true;
   find("tones").replaceChildren(find("tones").firstElementChild, ...Object.entries(tones).map(([id, label]) => choice("tone", id, label, id === tone)));
@@ -427,7 +476,8 @@ document.onkeydown = (event) => {
   if (event.metaKey && event.key === "n") { event.preventDefault(); showChat(null); }
   if (event.metaKey && event.key === "f") { event.preventDefault(); find("search").focus(); }
   if (event.metaKey && event.key === "," && !small) { event.preventDefault(); find("settings-button").click(); }
-  if (event.key === "Escape" && live) api.stop();
+  if (event.key === "Escape" && talking) api.stop_listening();
+  else if (event.key === "Escape" && live) api.stop();
   else if (event.key === "Escape" && small) api.close_small();
 };
 if (small) window.onfocus = () => find("input").focus();
