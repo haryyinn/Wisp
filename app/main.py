@@ -18,7 +18,7 @@ import store
 import tools
 from companion import Companion
 from model import EFFORT, Model, ModelError
-from voice import Voice
+from voice import OWN, Reader, Voice
 
 PAGE = Path(__file__).resolve().parent / "ui" / "index.html"
 THEMES = {"system": None, "light": AppKit.NSAppearanceNameAqua, "dark": AppKit.NSAppearanceNameDarkAqua}
@@ -59,6 +59,7 @@ class Api:
     def stop(self):
         """End whatever is happening. A card still waiting counts as a no."""
         self._model.cancel()
+        self._voice.hush()
         self._decide(False)
         actions.stop()
 
@@ -71,14 +72,16 @@ class Api:
         if not self._decision.done():
             self._decision.set_result(agreed)
 
-    def _approve(self, chat_id, card):
-        """Show the card and wait for a click. The model has no way to answer this."""
+    def _approve(self, chat_id, card, reader=None):
+        """Show the card and wait for a click. The model has no way to answer this, and neither has the voice."""
         self._card_id, self._decision = secrets.token_hex(8), Future()
         if self._model.cancelled.is_set():
             return False
         self._now("waiting")
         self._voice.cancel()  # from here until the click nothing is heard
         self._send_to_page("card", chat_id=chat_id, piece={**card, "id": self._card_id})
+        if reader:
+            reader.add("\nI need your click on the screen for this.\n")
         agreed = self._decision.result()
         self._send_to_page("decided", chat_id=chat_id, piece="")
         self._now("working" if agreed else "thinking")
@@ -88,6 +91,7 @@ class Api:
         """The user pressed the microphone. Talking interrupts an answer, but never touches an approval card."""
         if store.settings()["voice"] != "on" or self._doing == "waiting":
             return
+        self._voice.hush()
         if self._answering.locked():
             self.stop()
         self._small_asked = small is True
@@ -101,11 +105,24 @@ class Api:
 
     def _voice_news(self, event, details):
         """What was said goes to the page that asked, which sends it like a typed message. A card can only be clicked."""
-        if self._doing != "waiting":
+        if self._doing != "waiting" or event not in ("listening", "level", "heard"):
             self._send_to_page("voice", event=event, small=self._small_asked, **details)
 
-    def send(self, chat_id, text, mode):
-        """Save the message and start answering. The answer arrives through receive() in app.js."""
+    def hush(self):
+        self._voice.hush()
+
+    def _reader(self):
+        """Says an answer while it is being written, or nothing if the user does not want that."""
+        chosen = store.settings()
+        if chosen["voice"] != "on" or chosen["speak"] != "on":
+            return None
+        own = OWN[store.companion().get("creature", "tumbri")]
+        self._voice.say("", own)  # get ready while the model thinks
+        return Reader(lambda sentence: self._voice.say(sentence, own))
+
+    def send(self, chat_id, text, mode, aloud=False):
+        """Save the message and start answering. The answer arrives through receive() in app.js, and is also spoken if the user spoke."""
+        self._voice.hush()
         text = text.strip()
         if not text or mode not in EFFORT:
             return {"error": "Type a message first."}
@@ -118,17 +135,20 @@ class Api:
             chat_id = chat_id or store.new_chat(" ".join(text.split())[:60])
             store.add_message(chat_id, "user", text)
             self._now("thinking")
-            threading.Thread(target=self._answer, args=(chat_id, mode), daemon=True).start()
+            threading.Thread(target=self._answer, args=(chat_id, mode, aloud is True), daemon=True).start()
         except Exception:
             self._now(None)
             self._answering.release()
             raise
         return {"chat_id": chat_id}
 
-    def _answer(self, chat_id, mode):
+    def _answer(self, chat_id, mode, aloud):
         text, error = "", None
+        reader = self._reader() if aloud else None
         try:
-            for kind, piece in agent.answer(self._model, store.messages(chat_id), mode, lambda card: self._approve(chat_id, card)):
+            for kind, piece in agent.answer(self._model, store.messages(chat_id), mode, lambda card: self._approve(chat_id, card, reader), aloud):
+                if reader and not self._model.cancelled.is_set():
+                    reader.add(piece) if kind == "text" else reader.finish()
                 self._now("writing" if kind == "text" else "thinking")
                 if kind == "text":
                     text += piece
@@ -149,6 +169,9 @@ class Api:
         finally:
             if text:
                 store.add_message(chat_id, "assistant", text)
+            if reader and not self._model.cancelled.is_set():
+                reader.finish()
+                self._voice.end()
             self._now(None)
             self._answering.release()
         self._send_to_page("done", chat_id=chat_id, error=error)
@@ -198,9 +221,10 @@ class Api:
         store.save_setting("internet", "on" if on is True else "off")
         self._send_to_page("settings")
 
-    def change_voice(self, on):
-        store.save_setting("voice", "on" if on is True else "off")
-        if on is not True:
+    def change_voice(self, name, on):
+        if name in ("voice", "speak"):
+            store.save_setting(name, "on" if on is True else "off")
+        if store.settings()["voice"] != "on":
             self._voice.quit()
         self._send_to_page("settings")
 

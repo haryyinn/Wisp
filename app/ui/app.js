@@ -148,7 +148,7 @@ function startLive(chat) {
   live.element.append(live.writing);
 }
 
-async function send(text) {
+async function send(text, aloud = false) {
   if (live || !text.trim()) return;
   const mode = document.querySelector("[name=mode]:checked").value;
   const chat = openChat;
@@ -162,7 +162,7 @@ async function send(text) {
   drawLive();
   find("scroll").scrollTop = find("scroll").scrollHeight;
 
-  const result = await api.send(chat, text, mode);
+  const result = await api.send(chat, text, mode, aloud);
   if (result.error) {
     question.remove();
     live.element.remove();
@@ -264,6 +264,7 @@ function notify(text) {
 // ---------- Voice ----------
 
 let talking = ""; // "", then "Listening" while the microphone is on, then "Writing it down"
+let speaking = false;
 let pressed = 0;  // when the microphone button went down, to tell holding from clicking
 
 function startTalking() {
@@ -279,6 +280,11 @@ function hear({ event, text, value }) {
     find("level").style.setProperty("--loud", value);
     return;
   }
+  if (event === "speaking" || event === "quiet" || event === "off") {
+    speaking = event === "speaking";
+    find("quiet").hidden = !speaking;
+  }
+  if (event === "speaking" || event === "quiet") return;
   talking = { listening: "Listening", hearing: "Writing it down" }[event] || "";
   find("listening").hidden = !talking;
   find("listening-text").textContent = talking;
@@ -289,7 +295,7 @@ function hear({ event, text, value }) {
   if (event === "heard" && !text) notify("I did not hear anything. Try again a little closer to the microphone.");
   if (event === "heard" && text) {
     if (live) { find("input").value = text; resizeInput(); } // the last answer has not quite stopped
-    else send(text);
+    else send(text, true);
   }
 }
 
@@ -304,7 +310,8 @@ window.addEventListener("pointerup", () => {
 });
 find("talk").onclick = (event) => { if (!event.detail) talking === "Listening" ? api.finish_listening() : startTalking(); }; // the keyboard
 find("stop-listening").onclick = () => api.stop_listening();
-find("voice").onchange = (event) => api.change_voice(event.target.checked);
+find("quiet").onclick = () => api.hush();
+for (const name of ["voice", "speak"]) find(name).onchange = (event) => api.change_voice(name, event.target.checked);
 
 // ---------- Folders ----------
 
@@ -351,8 +358,9 @@ function choice(name, value, label, checked) {
 }
 
 async function showSettings() {
-  const { theme, tone, tones, internet, voice, ...chosen } = await api.settings();
+  const { theme, tone, tones, internet, voice, speak, ...chosen } = await api.settings();
   find("voice").checked = voice === "on";
+  find("speak").checked = speak === "on";
   find("internet").checked = internet === "on";
   document.querySelector(`[name=theme][value=${theme}]`).checked = true;
   find("tones").replaceChildren(find("tones").firstElementChild, ...Object.entries(tones).map(([id, label]) => choice("tone", id, label, id === tone)));
@@ -450,6 +458,7 @@ find("composer").onsubmit = (event) => {
 };
 find("input").oninput = (event) => {
   resizeInput();
+  if (speaking) api.hush(); // typing interrupts it too
   if (find("input").value.length < 2 || event.inputType === "insertFromPaste") wake();
 };
 find("input").onkeydown = (event) => {
@@ -478,6 +487,7 @@ document.onkeydown = (event) => {
   if (event.metaKey && event.key === "," && !small) { event.preventDefault(); find("settings-button").click(); }
   if (event.key === "Escape" && talking) api.stop_listening();
   else if (event.key === "Escape" && live) api.stop();
+  else if (event.key === "Escape" && speaking) api.hush();
   else if (event.key === "Escape" && small) api.close_small();
 };
 if (small) window.onfocus = () => find("input").focus();

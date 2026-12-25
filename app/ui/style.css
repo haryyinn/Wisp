@@ -197,7 +197,10 @@ dialog > div:last-child { display: flex; justify-content: space-between; margin-
 #mode span { display: block; padding: 3px 10px; border-radius: 7px; color: var(--muted); }
 #mode input:checked + span { background: var(--raised); color: var(--text); font-weight: 600; }
 #mode input:focus-visible + span { outline: 2px solid var(--accent); }
-#talk { display: grid; place-items: center; width: 30px; height: 30px; margin: 0 6px 0 auto; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+#mode { margin-right: auto; }
+#quiet { margin-right: 6px; padding: 4px 11px; border: 0; border-radius: 8px; background: var(--raised); color: var(--text); font-size: 13px; }
+#quiet[hidden] { display: none; }
+#talk { display: grid; place-items: center; width: 30px; height: 30px; margin: 0 6px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
 #talk:hover { background: var(--raised); color: var(--text); }
 #talk.on { background: var(--danger); color: var(--page); }
 #talk svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }

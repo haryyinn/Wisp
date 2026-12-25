@@ -7,6 +7,7 @@ import array
 import io
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -24,7 +25,7 @@ RATE = 16000  # samples a second, as Whisper and Silero expect
 BLOCK = 512  # samples Silero looks at together, 0.03 s
 AROUND = int(0.4 * RATE)  # kept before the first and after the last word
 LONGEST = 60 * RATE  # one question may last a minute
-IDLE_SECONDS = 60  # then this process ends and its memory is free again
+IDLE_SECONDS = 30  # then this process ends and its 600 MB are free again
 
 _telling = threading.Lock()
 
@@ -94,6 +95,94 @@ class Ear:
             tell("heard", text=text)
 
 
+class Mouth:
+    """Speaks one sentence after another. After hush() nothing more is heard."""
+
+    def __init__(self):
+        self._sentences = queue.Queue()
+        self._sound = bytearray()  # spoken by Kokoro, but not played yet
+        self._turn, self._changing = 0, threading.Lock()
+        self._loudspeaker = self._kokoro = None
+        threading.Thread(target=self._speak, daemon=True).start()
+
+    def busy(self):
+        return self._loudspeaker is not None or not self._sentences.empty()
+
+    def say(self, text, speaker):
+        """Nothing to say only gets Kokoro ready."""
+        self._sentences.put((self._turn, text, speaker))
+
+    def end(self):
+        """That was the last sentence. Tells when all of it has been heard."""
+        self._sentences.put((self._turn, None, "quiet"))
+
+    def hush(self):
+        with self._changing:
+            self._turn += 1
+            self._sound.clear()
+        if self._loudspeaker:
+            tell("quiet")
+            self._sentences.put((self._turn, None, None))  # close the loudspeaker
+
+    def _speak(self):
+        while True:
+            try:
+                self._next(*self._sentences.get())
+            except Exception as problem:
+                self._close()
+                tell("problem", text=f"I could not speak: {problem}")
+
+    def _next(self, turn, text, speaker):
+        """One sentence, or for no text at all: wait for silence, close the loudspeaker and pass on the word in its place."""
+        if turn != self._turn:
+            return
+        if text is None:
+            while self._sound and turn == self._turn:
+                time.sleep(0.02)
+            if turn == self._turn:
+                self._close()
+                if speaker:
+                    tell(speaker)
+            return
+        self._kokoro = self._kokoro or load_kokoro()
+        if text:
+            spoken = self._kokoro.generate(text, sid=speaker)
+            louder = min(0.8 / max(map(abs, spoken.samples), default=1), 4) * 32767  # every voice and sentence equally loud
+            sound = array.array("h", [int(sample * louder) for sample in spoken.samples]).tobytes()
+            with self._changing:
+                if turn == self._turn:
+                    self._sound += sound
+            self._open(spoken.sample_rate)
+
+    def _open(self, rate):
+        if not self._loudspeaker and self._sound:
+            self._loudspeaker = sounddevice.RawOutputStream(samplerate=rate, channels=1, dtype="int16", latency="low", callback=self._fill)
+            self._loudspeaker.start()
+            tell("speaking")
+
+    def _fill(self, block, *_):
+        """The loudspeaker asks for its next bit of sound, many times a second."""
+        with self._changing:
+            part = bytes(self._sound[: len(block)])
+            del self._sound[: len(block)]
+        block[:] = part.ljust(len(block), b"\0")
+
+    def _close(self):
+        loudspeaker, self._loudspeaker = self._loudspeaker, None
+        if loudspeaker:
+            loudspeaker.stop()
+            loudspeaker.close()
+
+
+def load_kokoro():
+    import sherpa_onnx
+
+    folder = MODELS / "kokoro"
+    files = {"model": "model.int8.onnx", "voices": "voices.bin", "tokens": "tokens.txt", "data_dir": "espeak-ng-data", "lexicon": "lexicon-us-en.txt"}
+    kokoro = sherpa_onnx.OfflineTtsKokoroModelConfig(**{name: str(folder / file) for name, file in files.items()})
+    return sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=kokoro, num_threads=2)))
+
+
 def silero():
     import sherpa_onnx  # here because it takes a moment, and the microphone should open at once
 
@@ -119,14 +208,14 @@ def write_down(sound):
 
 
 def main():
-    ear = Ear()
-    orders = {"listen": ear.listen, "finish": ear.finish, "cancel": ear.cancel}
+    ear, mouth = Ear(), Mouth()
+    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "finish", "cancel")), (mouth, ("say", "end", "hush"))) for name in names}
     used = [time.monotonic()]
 
     def rest():
-        while ear.busy() or time.monotonic() - used[0] < IDLE_SECONDS:
+        while ear.busy() or mouth.busy() or time.monotonic() - used[0] < IDLE_SECONDS:
             time.sleep(1)
-            if ear.busy():
+            if ear.busy() or mouth.busy():
                 used[0] = time.monotonic()
         os._exit(0)
 

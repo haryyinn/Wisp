@@ -37,12 +37,15 @@ Write equations, but not prices or single numbers, in LaTeX between \\( and \\),
 
 ONLINE = "Use search_web, then read_page if needed, for anything recent, changing or that you are unsure of, and name the website you used."
 OFFLINE = "You have no internet access."
+ALOUD = "\n(I am talking to you and will hear your answer. Use one to three short sentences, without lists or symbols.)"
 
 
-def answer(model, saved, mode, approve):
+def answer(model, saved, mode, approve, aloud=False):
     """Yield ("thinking", ""), ("text", piece) and ("step", details) until the request is finished."""
     question = saved[-1]["content"]
     messages, chat = _conversation(saved), list(saved)
+    if aloud:  # the user is listening, not reading
+        messages[-1] = {"role": "user", "content": question + ALOUD}
     if step := tools.recall(question, messages):
         messages += _as_messages(step, len(messages))
         chat.append({"role": "step", "content": json.dumps(step)})
