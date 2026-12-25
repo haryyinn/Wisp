@@ -91,8 +91,8 @@ svg { display: block; width: 100%; height: 100%; }
   [data-type="water"] { .creature { animation: slip 2.8s; } .tail { animation: wag 0.2s 5 alternate; } .shadow { opacity: 0; } .whirl { animation: puddle 2.8s; } .spark g > * { animation: scatter 1.1s 1.75s both; } }
 }
 
-/* A berry: it looks, gets ready, travels in leaves, flames or water, jumps, catches and eats it */
-:is([data-act="notice"], [data-act="crouch"], [data-act="dash"], [data-act="catch"], [data-act="enjoy"]) {
+/* A berry: it looks, catches it and eats it. travel.js draws the way there */
+:is([data-act="notice"], [data-act="catch"], [data-act="enjoy"]) {
   .eyes-closed, .mouth-calm, .mouth-small, .brows, .snore, .dim { opacity: 0; animation: none; }
   .eyes-open, .mouth-smile, .glow { opacity: 1; animation: none; }
   .near-legs, .far-legs { scale: 1; translate: 0 0; transition-duration: 0.12s; }
@@ -100,13 +100,7 @@ svg { display: block; width: 100%; height: 100%; }
   .near-ear { rotate: 11deg; } .far-ear { rotate: -8deg; }
 }
 [data-act="notice"] { .head { rotate: -9deg; translate: 0 -12px; } .eyes-open { translate: 6px -6px; scale: 1.1; } .tail { animation: wag 0.3s ease-in-out infinite alternate; } }
-[data-act="crouch"] { .creature { animation: crouch 0.4s ease-out both; } .head { rotate: 5deg; translate: 8px 12px; } .whirl { animation: gather 0.4s ease-in both; } .spark g > * { animation: var(--give-off) 0.6s ease-out calc(var(--n) * -0.1s) infinite; } }
-[data-act="dash"] { .whirl { opacity: 1; } .shadow { opacity: 0; } .spark g > * { animation: var(--give-off) 0.4s linear calc(var(--n) * -0.08s) infinite; } }
-[data-act="dash"] [data-type="grass"] { .creature { animation: twirl 0.2s ease-in both; } .whirl ellipse { animation: whirl 0.4s linear infinite; } }
-[data-act="dash"] [data-type="fire"] { .creature { animation: ignite 0.16s ease-in both; } .whirl { animation: blaze 0.12s linear infinite alternate; } }
-[data-act="dash"] [data-type="water"] { .creature { rotate: 7deg; translate: -45px -26px; scale: 0.96 0.9; } .tail { animation: wag 0.15s infinite alternate; } .whirl { animation: surge 0.22s ease-in-out infinite alternate; } }
-[data-act="catch"] { .creature { animation: pounce 0.55s ease-out; } .shadow { animation: shadow 0.55s ease-out; } .whirl { animation: settle 0.3s ease-out; } .treat { animation: caught 0.55s both; } .spark g > * { animation: var(--give-off) 0.55s ease-out; } }
-[data-act="catch"] :is([data-type="grass"], [data-type="fire"]) .creature { animation-name: appear, pounce; animation-duration: 0.12s, 0.55s; }
+[data-act="catch"] { .creature { animation: pounce 0.55s ease-out; } .shadow { animation: shadow 0.55s ease-out; } .treat { animation: caught 0.55s both; } .spark g > * { animation: var(--give-off) 0.55s ease-out; } }
 [data-act="enjoy"] {
   .eyes-open { opacity: 0; } .eyes-happy { opacity: 1; }
   .treat { animation: eaten 1.9s both; } .paw { animation: held 1.9s; } .front-leg { animation: lifted-to-eat 1.9s; }
@@ -155,15 +149,6 @@ svg { display: block; width: 100%; height: 100%; }
 @keyframes wipe { 0%, 50% { opacity: 0; rotate: 0deg; } 51% { opacity: 1; } 55%, 63%, 71% { rotate: -52deg; } 59%, 67%, 75% { rotate: -28deg; } 78% { opacity: 1; rotate: 0deg; } 79%, 100% { opacity: 0; } }
 @keyframes slip { 5%, 7% { translate: 0 0; scale: 1; } 10% { rotate: 5deg; translate: -12px 0; } 14% { rotate: -9deg; translate: -10px 0; } 18% { rotate: 5deg; translate: -12px 0; } 28% { rotate: -34deg; scale: 0.84; translate: -30px -140px; } 36% { rotate: -20deg; scale: 0.92 0.76; translate: -20px -40px; } 52% { rotate: -14deg; scale: 0.9 0.8; translate: 50px -30px; } 63% { rotate: 0deg; scale: 1; translate: 20px 0; } 68%, 76%, 84% { rotate: -3deg; } 72%, 80%, 88% { rotate: 3deg; } 94%, 100% { rotate: 0deg; scale: 1; translate: 0 0; } }
 @keyframes puddle { 0%, 6% { opacity: 0; scale: 0.4 0.3; } 14% { opacity: 1; scale: 0.8 0.5; } 36%, 52% { opacity: 1; scale: 1.02 0.8; } 75%, 100% { opacity: 0; scale: 1.05 0.2; } }
-@keyframes crouch { to { scale: 1.06 0.86; } }
-@keyframes gather { from { opacity: 0; scale: 0.6 0.3; } to { opacity: 1; scale: 1; } }
-@keyframes twirl { 0% { scale: 1.06 0.86; } 40% { scale: -0.7 1; opacity: 1; } 100% { scale: 0.15 0.8; opacity: 0; } }
-@keyframes ignite { from { scale: 1.06 0.86; } to { scale: 1.25 0.7; rotate: 6deg; opacity: 0; } }
-@keyframes whirl { to { stroke-dashoffset: -900; } }
-@keyframes blaze { from { scale: 0.78 0.95; transform: skewX(14deg); } to { scale: 0.8 1.08; transform: skewX(22deg); } }
-@keyframes surge { from { scale: 1 0.95; } to { scale: 1.02 1.12; translate: 14px -8px; } }
-@keyframes settle { from { opacity: 1; } to { opacity: 0; scale: 1.1 0.5; } }
-@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pounce { 0% { scale: 1.05 0.88; translate: 0 0; } 40%, 48% { scale: 0.96 1.02; translate: 0 -100px; } 80% { scale: 1.05 0.93; translate: 0 0; } 100% { scale: 1; translate: 0 0; } }
 @keyframes caught { 0%, 44% { opacity: 0; } 45%, 100% { opacity: 1; } }
 @keyframes held { 0%, 62% { opacity: 1; } 66%, 100% { opacity: 0; } }

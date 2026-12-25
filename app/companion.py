@@ -13,7 +13,8 @@ import WebKit
 from PyObjCTools import AppHelper
 
 import store
-from berry import PICTURE, Berry, animate, ease, less_motion, safely, trail
+from berry import PICTURE, Berry, animate, ease, less_motion, safely
+from travel import Stage, scene
 
 FOLDER = Path(__file__).resolve().parent / "ui" / "companion"
 CREATURES = {  # to add one, put its drawing in characters/ and a line here
@@ -34,7 +35,7 @@ PAGE = """<!doctype html><meta charset="utf-8">
 <style>{style}</style><body data-status="{status}">{artwork}
 <svg class="hearts" viewBox="0 -60 960 1020"><path d="M880 250c-40-34-62-58-62-86 0-20 15-35 34-35 12 0 23 6 28 16 5-10 16-16 28-16 19 0 34 15 34 35 0 28-22 52-62 86z"/><path d="M800 190c-28-24-44-41-44-61 0-14 11-25 24-25 9 0 16 4 20 11 4-7 11-11 20-11 13 0 24 11 24 25 0 20-16 37-44 61z"/></svg>"""
 PLAYS = ("hop", "petted", "startled", "berry")  # what the buttons in Settings can show
-ACTS = {"hop": 0.9, "startled": 2.8, "petted": 1.4, "notice": 1.5, "crouch": 0.6, "dash": 1, "catch": 0.7, "enjoy": 2.2}  # the longest each can last, in seconds
+ACTS = {"hop": 0.9, "startled": 2.8, "petted": 1.4, "notice": 1.5, "catch": 0.7, "enjoy": 2.2}  # the longest each can last, in seconds
 STAYS_UP = 20  # seconds it stays awake after being touched, even if the model sleeps
 LEAP = 0.1  # how high it jumps to catch a berry, compared with its height
 LYING = 0.09  # how much lower it is while it sleeps
@@ -62,7 +63,7 @@ class Companion:
         self._act, self._act_ends = None, 0
         self._awake_until = 0
         self._faces_left = False
-        self._play = self._trail = None  # the steps of fetching a berry, and what it leaves behind on the way
+        self._play = self._stage = None  # the steps of fetching a berry, and the window that shows it travelling
         self._strokes, self._stroked, self._way, self._turn = 0, 0, 1, 0  # how many, when, which way, and where it last turned
         self._on_main(self._open)
         chat.events.moved += lambda *_: self._status == "waiting" and self._on_main(self._layer)
@@ -181,8 +182,8 @@ class Companion:
         artwork = FOLDER / _drawing(self._settings["creature"])
         self._outline = _outline(artwork)
         self._crown = next(down / 100 for down in range(100) if self._outline(HEAD, down / 100))  # where its head starts
-        drawing = artwork.read_text().replace("<!--berry-->", PICTURE.read_text())  # the one it holds
-        page = PAGE.format(style=(FOLDER / "style.css").read_text(), status=self._looks(), artwork=drawing)
+        self._artwork = artwork.read_text().replace("<!--berry-->", PICTURE.read_text())  # the one it holds
+        page = PAGE.format(style=(FOLDER / "style.css").read_text(), status=self._looks(), artwork=self._artwork)
         self._page.loadHTMLString_baseURL_(page, None)
 
     def _place(self):
@@ -268,8 +269,14 @@ class Companion:
         self._stay_up()
         self._face(berry[0] < AppKit.NSMidX(self._panel.frame()))
         self._play = iter(())  # no second berry until this one is eaten
+        self._panel.setIgnoresMouseEvents_(True)
         self._berry.dim(True)
         self._react("notice")
+        start, end = self._panel.frame(), self._beside(berry)
+        if math.dist(start.origin, end) > start.size.width / 2 and not less_motion():  # it gets ready while the berry is in the air
+            kind = KINDS[self._settings["creature"]]
+            self._stage = Stage(self._artwork, *scene(kind, start, end, berry, self._berry.size, self._faces_left))
+            self._stage.beside(self._panel)
 
     def _face(self, left):
         self._faces_left = left
@@ -289,27 +296,45 @@ class Companion:
                 AppHelper.callLater(wait, safely, self._perform, play)
 
     def _fetching(self, berry):
-        """Go to where the berry really is, jump, catch it and enjoy it."""
+        """Go to where the berry really is, catch it and enjoy it."""
         talking = self._bubble.isVisible()
         self._bubble.orderOut_(None)
-        self._panel.setIgnoresMouseEvents_(True)
-        start = self._panel.frame()
-        end = self._beside(berry)
-        far = math.dist(start.origin, end)
+        start, end = self._panel.frame(), self._beside(berry)
         self._settings["x"], self._settings["y"] = end[0] + start.size.width / 2, end[1]
-        seconds = 0 if less_motion() else min(max(far / 2200, 0.25), 0.55)
-        if far > 20:
-            self._react("crouch")
-            yield 0.4
-            self._react("dash")
-            glide = lambda part: self._panel.setFrameOrigin_([a + (b - a) * ease(part) for a, b in zip(start.origin, end)])
-            if seconds and far > start.size.width / 2:
-                height = start.size.height
-                middle = start.size.width / 2, height * (0.12 if KINDS[self._settings["creature"]] == "water" else 0.42)  # water runs along the ground
-                self._trail = trail(KINDS[self._settings["creature"]], *([a + b for a, b in zip(corner, middle)] for corner in (start.origin, end)), height, seconds)
-            animate(seconds, glide)
-            yield seconds + 0.05
-        self._panel.setFrameOrigin_(end)
+        for _ in range(20):
+            if self._stage and not self._stage.lasts:
+                yield 0.05  # a busy Mac may need a moment longer
+        if self._stage and self._stage.lasts:
+            self._stage.start()
+            yield 0.05
+            self._panel.setAlphaValue_(0)  # the stage shows it now
+            self._berry.gone()
+            yield self._stage.lasts - 0.05
+            self._panel.setFrameOrigin_(end)
+            self._react("enjoy")
+            self._panel.setAlphaValue_(1)
+            yield 0.05
+            self._stage.leave()
+            yield 0.6
+            self._stage.close()
+            self._stage = None
+            yield 1.25
+        else:
+            yield from self._hop_over(berry, start, end)
+        if talking:
+            self._place_bubble()
+            self._bubble.orderFrontRegardless()
+
+    def _hop_over(self, berry, start, end):
+        """For a berry within reach. With reduced motion, also for one far away: then it fades out here and in again there."""
+        fade = math.dist(start.origin, end) > start.size.width / 2
+        if fade:
+            animate(0.2, lambda part: self._panel.setAlphaValue_(1 - part))
+            yield 0.25
+        animate(0 if fade or less_motion() else 0.25, lambda part: self._panel.setFrameOrigin_([a + (b - a) * ease(part) for a, b in zip(start.origin, end)]))
+        if fade:
+            animate(0.2, self._panel.setAlphaValue_)
+        yield 0.25
         self._react("catch")
         mouth = self._mouth()[0], self._mouth()[1] + LEAP * start.size.height
         animate(0 if less_motion() else 0.22, lambda part: self._berry.move([a + (b - a) * part for a, b in zip(berry, mouth)]))
@@ -318,9 +343,6 @@ class Companion:
         yield 0.3
         self._react("enjoy")
         yield 1.9
-        if talking:
-            self._place_bubble()
-            self._bubble.orderFrontRegardless()
 
     def _beside(self, berry):
         """The corner of its window that puts its mouth over the berry and its feet level with it, without leaving the screen."""
@@ -341,13 +363,15 @@ class Companion:
             return
         self._play = None
         self._berry.gone()
-        if self._trail:
-            self._trail.orderOut_(None)
+        if self._stage:
+            self._stage.close()
+            self._stage = None
+        self._panel.setAlphaValue_(1)
         self._stay_up()
         store.save_companion("x", self._settings["x"])
         store.save_companion("y", self._settings["y"])
         self._place()
-        if self._act in ("notice", "crouch", "dash", "catch", "enjoy"):
+        if self._act in ("notice", "catch", "enjoy"):
             self._act = None
             self._draw("document.body.dataset.act = ''")
         self._show_status()

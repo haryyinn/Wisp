@@ -2,6 +2,46 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · Leaf Cyclone, Flame Dash and Aqua Glide
+
+The coloured streaks behind the creature are gone. It now travels inside its element, with body, limbs, element and berry on one timeline: look and crouch, the element gathers, push off, travel, burst out and catch, land, enjoy. See [companion-travel.gif](companion-travel.gif).
+
+- **Tumbri:** leaves gather at its paws and tail, a green wind turns round it, it vanishes in the cyclone for a moment and bursts out in leaves.
+- **Pyrel:** flames grow from its paws to a vortex, wrap its whole outline while it flies, and end in sparks.
+- **Aqualin:** a pool gathers, a stream carries it in a curve with ribbons of water round it, and it comes out through a splash.
+
+### One conflict, and how it was solved
+
+The brief asks for `requestAnimationFrame`, but the creature's page has scripts switched off so that it can never do anything. That page stays as it is. The journey gets its own see-through window, which exists for about 5 seconds. Page scripts are off there too: the app hands it the drawing code, and nothing on the page can answer, reach a file or approve anything.
+
+### Code changes
+
+| File | Change |
+|---|---|
+| `app/travel.py` | **New.** The window for one journey, and where everything is in it |
+| `app/ui/companion/travel.js` | **New.** Draws the journey. Every position follows from the time alone |
+| `app/companion.py` | Opens the window while the berry is in the air, hands over and takes back; a near berry is a small hop |
+| `app/berry.py` | The old trail is removed (about 100 lines) |
+| `app/ui/companion/style.css` | The old crouch and dash are removed |
+| `tests/test_companion.py` | 4 new tests, and the safety test covers the new files |
+
+### What was checked
+
+107 automated tests pass. The rest was done in the real windows, without the mouse.
+
+| Check | Result |
+|---|---|
+| Each creature, left and right, photographed | Went the right way, wrapped in its element, back to its own window |
+| Smoothness at 160 and 420 points | 60 frames a second; the longest gap was 20 ms, none over 25 ms |
+| Processor | 62 to 77% of one core for the seconds it travels |
+| Memory | About 40 MB more during a journey, all given back afterwards |
+| Approval card 0.05, 0.7, 1.3 and 2.2 s into the journey | Journey gone at once, creature visible and showing "waiting" |
+| Hidden, creature changed, resized, or the app closed during it | Ended cleanly |
+| 80 and 420 points, all four corners | Always fully on the screen |
+| Reduced motion, and the window failing to start | It fades out and in again at the berry, or hops. Tested with a stand-in |
+
+The first real photographs showed the creature three times too big although every automated test passed; it was fixed and photographed again.
+
 ## 26 December 2026 · Files, internet, less memory, and a berry in the menu bar
 
 ### What was built

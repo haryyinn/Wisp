@@ -12,7 +12,7 @@ Thanks for the three boards. Phases 1 and 2 are built and working on the Mac, an
 - It shows the assistant's seven real statuses through its face and its light: Tumbri's lantern orb, Pyrel's flame tail and Aqualin's tail fin.
 - Clicking it opens a speech bubble over its head to talk in. Stroking it up and down pets it. Clicked while asleep, Tumbri leaps and shakes off leaves, Pyrel gets sooty and wipes its face, and Aqualin slips and slides.
 - While it works, Tumbri drops leaves, Pyrel gives off embers and Aqualin gives off bubbles. `companion-animations.gif` shows every movement.
-- A berry in the menu bar can be thrown anywhere on the desktop. Tumbri fetches it in a whirl of leaves, Pyrel in flames and Aqualin on a wave, then eats it and is happy.
+- A berry in the menu bar can be thrown anywhere on the desktop. Tumbri travels inside a leaf cyclone, Pyrel in a flame dash and Aqualin on a stream of water, then each eats it and is happy. `companion-travel.gif` shows all three.
 - It cannot approve anything, and it moves behind the chat while an approval card is showing.
 - The code stays as it is: Python, pywebview, plain HTML, CSS and SQLite. No new code or architecture is needed from you, only designs.
 

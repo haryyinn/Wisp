@@ -321,7 +321,7 @@ Three names need changing before the app is shared, because Pokémon already has
 - **Own movements:** Tumbri's lantern nods and leaves fall while it works, Pyrel's tail flickers and gives off embers, and Aqualin's tail swishes and gives off bubbles.
 - **Touch:** it looks up when the pointer is on it. Stroking it up and down is petting. Clicked while asleep, Tumbri leaps and shakes off leaves, Pyrel is covered in soot and wipes its face with a paw, and Aqualin slips, slides on its own water and shakes off the drops.
 - **Calm:** it stays where you put it. It breathes and blinks in a few drawn steps, then rests, which takes about 3% of one processor core, or 12% while it is busy. Reduced motion is respected.
-- **Berries:** a berry sits in the menu bar. Drag it onto the desktop and let go to throw it, or click it to toss one. The creature looks, turns, crouches, travels to where the berry landed, jumps, catches it, eats it and is happy, in about 4 seconds. Tumbri travels in a whirl of leaves, Pyrel in flames and Aqualin on a wave. Playing never loads the model, never hides its real status for good, and stops the moment an approval card appears.
+- **Berries:** a berry sits in the menu bar. Drag it onto the desktop and let go to throw it, or click it to toss one. The creature looks, turns, crouches while leaves, flames or water gather round it, travels to where the berry landed inside them, bursts out, catches it, lands, eats it and is happy, in about 5 seconds. Tumbri travels in a whirl of leaves, Pyrel in flames and Aqualin on a wave. Playing never loads the model, never hides its real status for good, and stops the moment an approval card appears.
 - **Safety:** it receives one word at a time and nothing else. Its page runs no scripts of its own and cannot call the app, so it cannot approve actions, read chats or touch files. While an approval card is showing it moves behind the chat window, and the bubble always sits above it, so it can never cover the card. A card can appear in both windows; only a click on its button approves, and only the first click counts.
 - **Separate:** if the creature fails, the chat carries on.
 
@@ -382,7 +382,8 @@ wisp/
 │   ├── routines.py    scheduled tasks and the morning briefing
 │   ├── store.py       reads and writes the database
 │   ├── companion.py   the creature's window, mouse, position and size
-│   ├── berry.py       the berry in the menu bar, its flight and the trail behind the creature
+│   ├── berry.py       the berry in the menu bar and its flight
+│   ├── travel.py      the short-lived window for the creature's journey to a berry
 │   └── ui/            index.html, style.css, app.js, format.js (text and maths)
 │       └── companion/ style.css (all movement), characters/ (one drawing per stage)
 ├── tests/             checks for the safety rules and tools

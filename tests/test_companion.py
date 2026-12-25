@@ -13,6 +13,7 @@ import berry
 import companion
 import main
 import store
+import travel
 
 
 class Settings(unittest.TestCase):
@@ -217,7 +218,7 @@ class Fetching(unittest.TestCase):
     def test_the_steps_come_in_order_and_the_real_status_returns(self):
         self.pet._status = "thinking"
         self.throw(200, 200)
-        self.assertEqual(self.acts(), ["notice", "crouch", "dash", "catch", "enjoy"])
+        self.assertEqual(self.acts(), ["notice", "catch", "enjoy"])
         self.assertEqual((self.pet._status, self.pet._looks(), self.pet._act), ("thinking", "thinking", None))
         self.assertEqual(self.pet._page.evaluateJavaScript_completionHandler_.call_args.args[0], "document.body.dataset.status = 'thinking'")
 
@@ -236,6 +237,57 @@ class Fetching(unittest.TestCase):
             task, values = self.later.pop(0)
             task(*values)
         self.assertNotIn("enjoy", self.acts())
+
+    def travel(self, lasts=2.4):
+        """Throw one far away with full motion. Returns the pretend stage."""
+        stage = MagicMock(lasts=lasts)
+        for change in (patch.object(companion, "less_motion", return_value=False), patch.object(companion, "Stage", return_value=stage)):
+            change.start()
+            self.addCleanup(change.stop)
+        self.pet._artwork = "<svg/>"
+        self.pet._notice_berry((200, 200))
+        self.pet._fetch((200, 200))
+        return stage
+
+    def finish(self):
+        while self.later:
+            task, values = self.later.pop(0)
+            task(*values)
+
+    def test_a_far_berry_is_reached_on_the_stage_which_is_closed_again(self):
+        stage = self.travel()
+        self.finish()
+        self.assertEqual([call[0] for call in stage.method_calls], ["beside", "start", "leave", "close"])
+        self.assertEqual([call.args[0] for call in self.pet._panel.setAlphaValue_.call_args_list], [0, 1, 1])
+        self.assertAlmostEqual(self.pet._mouth()[0], 200)
+        self.assertEqual((self.acts(), self.pet._stage, self.pet._play), (["notice", "enjoy"], None, None))
+
+    def test_an_approval_card_closes_the_stage_at_once(self):
+        stage = self.travel()
+        self.pet._status = "waiting"
+        self.pet._show_status()
+        stage.close.assert_called_once()
+        self.pet._panel.setAlphaValue_.assert_called_with(1)  # it can be seen again
+        self.finish()
+        stage.leave.assert_not_called()
+        self.assertNotIn("enjoy", self.acts())
+
+    def test_it_still_gets_its_berry_if_the_stage_does_not_start(self):
+        self.travel(lasts=None)
+        self.finish()
+        self.assertEqual(self.acts(), ["notice", "catch", "enjoy"])
+        self.assertAlmostEqual(self.pet._mouth()[0], 200)
+
+    def test_the_scene_matches_the_places_on_the_screen(self):
+        start = companion.AppKit.NSMakeRect(700, 100, 160 * companion.SHAPE, 160)
+        for berry_at, end, left in (((1300, 300), (1175, 283), False), ((200, 300), (174, 283), True)):
+            ((x, y), (wide, high)), scene = travel.scene("fire", start, end, berry_at, 34, left)
+            self.assertTrue(x >= 0 and y >= 0 and x + wide <= 1470 and y + high <= 890)
+            unit = 1020 / 160
+            back = lambda place: (x + place[0] / unit, y + high - place[1] / unit)
+            for found, meant in ((back(scene["berry"]), berry_at), (back(scene["from"])[0], 700 + start.size.width / 2), (back(scene["to"])[0], end[0] + start.size.width / 2)):
+                for one, other in zip(*((found, meant) if isinstance(found, tuple) else ((found,), (meant,)))):
+                    self.assertAlmostEqual(one, other)
 
     def test_no_berries_while_it_is_hidden(self):
         self.pet._settings["shown"] = False
@@ -331,7 +383,7 @@ class SmallChat(unittest.TestCase):
 class Artwork(unittest.TestCase):
     def test_every_creature_has_every_part_the_movements_use(self):
         used = set(re.findall(r"\.([a-z][a-z-]*)", companion.PAGE.format(style=(companion.FOLDER / "style.css").read_text(), status="", artwork="")))
-        used -= {"css", "py", "noticed", "left", "hearts"}  # the last three are on the page, not in the drawings
+        used -= {"css", "js", "py", "noticed", "left", "hearts"}  # the last three are on the page, not in the drawings
         used -= {"stalk"}  # only Tumbri has a lantern
         self.assertIn("eyes-open", used)
         for creature in companion.CREATURES:
@@ -344,14 +396,18 @@ class Artwork(unittest.TestCase):
 
 class Safety(unittest.TestCase):
     def test_the_creature_has_no_way_to_act(self):
-        code, treat = Path(companion.__file__).read_text(), Path(berry.__file__).read_text()
+        code, treat, stage = (Path(module.__file__).read_text() for module in (companion, berry, travel))
         imported = lambda text: set(re.findall(r"^(?:import|from) (\w+)", text, re.M))
-        self.assertEqual(imported(code), {"math", "time", "pathlib", "AppKit", "WebKit", "PyObjCTools", "store", "berry"})
-        self.assertEqual(imported(treat), {"math", "random", "time", "traceback", "pathlib", "AppKit", "Quartz", "PyObjCTools"})
-        self.assertTrue("setAllowsContentJavaScript_(False)" in code and "addScriptMessageHandler" not in code)
+        self.assertEqual(imported(code), {"math", "time", "pathlib", "AppKit", "WebKit", "PyObjCTools", "store", "berry", "travel"})
+        self.assertEqual(imported(treat), {"math", "random", "time", "traceback", "pathlib", "AppKit", "PyObjCTools"})
+        self.assertEqual(imported(stage), {"json", "pathlib", "AppKit", "WebKit", "PyObjCTools", "berry"})
+        for page in (code, stage):
+            self.assertTrue("setAllowsContentJavaScript_(False)" in page and "addScriptMessageHandler" not in page)
+        self.assertIsNone(re.search("webkit|fetch|XMLHttp|WebSocket|import|localStorage|eval", travel.SCRIPT.read_text()))
 
     def test_nothing_is_fetched(self):
-        self.assertIn("default-src 'none'", companion.PAGE)
+        for page in (companion.PAGE, travel.PAGE):
+            self.assertIn("content=\"default-src 'none'; style-src 'unsafe-inline'\"", page)
         for file in companion.FOLDER.rglob("*.*"):
             text = file.read_text().replace("http://www.w3.org/2000/svg", "")
             self.assertIsNone(re.search(r"https?:|<script|@import|href", text), file.name)

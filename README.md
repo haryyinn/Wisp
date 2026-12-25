@@ -2,7 +2,7 @@
 
 A private assistant that runs on your Mac, with a small animated creature on your desktop that shows what it is doing. The full plan is in [docs/PRD.md](docs/PRD.md) and what changed is in [docs/DEVLOG.md](docs/DEVLOG.md).
 
-![The three creatures waking up, catching a berry and working](docs/companion-animations.gif)
+![Tumbri, Pyrel and Aqualin fetching a berry in leaves, flames and water](docs/companion-travel.gif)
 
 ## Set it up on a new Mac
 
@@ -45,11 +45,12 @@ uv run python app/main.py
 | `app/web.py` | Searches the web and reads public pages |
 | `app/safety.py` | Decides which folders and files are allowed, and locks commands in a sandbox |
 | `app/companion.py` | The creature's own window: place, size, touch and status, and the speech bubble |
-| `app/berry.py` | The berry in the menu bar, how it flies, and the trail the creature leaves |
+| `app/berry.py` | The berry in the menu bar and how it flies |
+| `app/travel.py` | The short-lived window in which the creature travels to a berry |
 | `app/model.py` | Starts, stops and talks to the model |
 | `app/store.py` | Saves chats, the activity log and your settings |
 | `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, and `format.js` for text and maths |
-| `app/ui/companion/` | The creature's movements (`style.css`), the drawings (`characters/`) and the berry (`berry.svg`) |
+| `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings (`characters/`) and the berry (`berry.svg`) |
 | `tests/` | Checks for the safety rules, tools, internet, memory, settings, model and companion |
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |

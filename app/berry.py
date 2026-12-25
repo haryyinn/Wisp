@@ -9,7 +9,6 @@ import traceback
 from pathlib import Path
 
 import AppKit
-import Quartz
 from PyObjCTools import AppHelper
 
 PICTURE = Path(__file__).resolve().parent / "ui" / "companion" / "berry.svg"
@@ -121,105 +120,6 @@ class Berry:
 
         self._thrown(end)
         animate(0 if less_motion() else FLIGHT, draw, lambda: this == self._throw and self._landed(end))
-
-
-# What each kind leaves behind as it travels: ribbons as (colour, width), the small leaves, embers or drops, and the outline.
-TRAILS = {
-    "grass": ([(0x4FA832, 0.15), (0xB9EF7A, 0.09), (0xEAFFD0, 0.05)], 0xA6CD2C, 0x1B3A2A),
-    "fire": ([(0xF0562A, 0.42), (0xFFB52E, 0.26), (0xFFF1A8, 0.1)], 0xFFB52E, 0xC5281A),
-    "water": ([(0x2E8FE0, 0.26), (0x6BDCEE, 0.15), (0xFFFFFF, 0.05)], 0xA5F2F4, 0x0C2350),
-}
-PIECES = 9
-
-
-def trail(kind, start, end, height, seconds):
-    """Draw a trail between two places as the creature moves along it. The Mac animates it, so Python only sets it up."""
-    ribbons, small, dark = TRAILS[kind]
-    room = height * 0.7
-    corner = min(start[0], end[0]) - room, min(start[1], end[1]) - room
-    size = abs(end[0] - start[0]) + 2 * room, abs(end[1] - start[1]) + 2 * room
-    panel = see_through_panel()
-    panel.setLevel_(AppKit.NSFloatingWindowLevel - 1)  # behind the creature
-    panel.setFrame_display_((corner, size), False)
-    panel.contentView().setWantsLayer_(True)
-    canvas = panel.contentView().layer()
-    now, far = Quartz.CACurrentMediaTime(), math.dist(start, end)
-    along, up = ((end[0] - start[0]) / far, (end[1] - start[1]) / far), height * 0.12
-
-    def place(part, side):
-        """A point on the way, moved sideways by this much."""
-        x, y = (a + (b - a) * part - c for a, b, c in zip(start, end, corner))
-        return x - along[1] * side, y + along[0] * side
-
-    waves, thin = max(far / height, 1), max(height / 130, 1)
-    whole = Quartz.CALayer.layer()
-    for number, (colour, width) in enumerate(ribbons):
-        edges = [], []
-        for step in range(91):
-            part = step / 90
-            turn = math.pi * waves * part
-            middle = {"grass": up * 1.6 * math.sin(turn + number * 2.1), "fire": up * 0.3 * math.sin(turn), "water": up * 0.5 * math.sin(2 * turn)}[kind]
-            for edge, way in zip(edges, (1, -1)):
-                licks = 1.3 - 0.7 * ((part * waves * 3 + way / 4 + number / 3) % 1) if kind == "fire" else 1
-                edge.append(place(part, middle + way * width * height / 2 * part**0.6 * licks))  # thin at the far end
-        path = Quartz.CGPathCreateMutable()
-        Quartz.CGPathAddLines(path, None, edges[0] + edges[1][::-1], 182)
-        Quartz.CGPathCloseSubpath(path)
-        whole.addSublayer_(_shape(path, colour, colour if number else dark, thin))
-    canvas.addSublayer_(whole)
-    seen = Quartz.CGPathCreateMutable()  # the part of it that shows: it grows behind the creature and then shrinks after it
-    Quartz.CGPathMoveToPoint(seen, None, *place(0, 0))
-    Quartz.CGPathAddLineToPoint(seen, None, *place(1, 0))
-    window = _shape(seen, None, dark, 2 * room)
-    window.setStrokeStart_(1)
-    whole.setMask_(window)
-    moments = [step / 10 for step in range(11)]
-    _run(window, "strokeEnd", [ease(moment) for moment in moments], moments, now, seconds + 0.04)  # a little behind the creature
-    _run(window, "strokeStart", [0, 0, 1], [0, 0.4, 1], now, seconds + 0.25)
-    for number in range(PIECES):
-        part, side = (number + 0.5) / PIECES, random.uniform(-0.25, 0.25) * height
-        path, big = Quartz.CGPathCreateMutable(), height * random.uniform(0.035, 0.06)
-        if kind == "grass":
-            Quartz.CGPathMoveToPoint(path, None, -big * 1.5, 0)
-            Quartz.CGPathAddQuadCurveToPoint(path, None, 0, big * 1.4, big * 1.5, 0)
-            Quartz.CGPathAddQuadCurveToPoint(path, None, 0, -big * 1.4, -big * 1.5, 0)
-        else:
-            Quartz.CGPathAddEllipseInRect(path, None, ((-big / 2, -big / 2), (big, big * 1.3)))
-        piece = _shape(path, small, dark, thin)
-        piece.setPosition_(place(part, side))
-        piece.setOpacity_(0)
-        canvas.addSublayer_(piece)
-        begins = now + seconds * part
-        _run(piece, "opacity", [0, 1, 1, 0], [0, 0.1, 0.5, 1], begins, 0.8)
-        _run(piece, "position.y", [piece.position().y, piece.position().y + height * (0.25 if kind == "fire" else -0.2)], [0, 1], begins, 0.8)
-        _run(piece, "transform.rotation.z", [0, random.uniform(-4, 4)], [0, 1], begins, 0.8)
-    panel.orderFrontRegardless()
-    AppHelper.callLater(seconds + 0.9, panel.orderOut_, None)
-    return panel
-
-
-def _shape(path, fill, line, width):
-    shape = Quartz.CAShapeLayer.layer()
-    shape.setPath_(path)
-    shape.setFillColor_(fill and _colour(fill))
-    shape.setStrokeColor_(_colour(line))
-    shape.setLineWidth_(width)
-    shape.setLineJoin_("round")
-    return shape
-
-
-def _colour(code):
-    return Quartz.CGColorCreateSRGB(*(((code >> shift) & 255) / 255 for shift in (16, 8, 0)), 0.92)
-
-
-def _run(layer, what, values, moments, begins, seconds):
-    move = Quartz.CAKeyframeAnimation.animationWithKeyPath_(what)
-    move.setValues_(values)
-    move.setKeyTimes_(moments)
-    move.setBeginTime_(begins)
-    move.setDuration_(seconds)
-    move.setFillMode_("backwards")
-    layer.addAnimation_forKey_(move, what)
 
 
 class Presser(AppKit.NSObject):
