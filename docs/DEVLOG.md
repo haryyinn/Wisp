@@ -1,0 +1,339 @@
+# Development log
+
+Newest first. What was built, why, and what was checked.
+
+## 26 December 2026 · Files, internet, less memory, and a berry in the menu bar
+
+### What was built
+
+- **Your files.** The whole home folder is allowed. Mail, messages, browser data, Keychains, hidden files and the app's own code stay shut, also for approved commands.
+- **Internet.** It can search the web and read public pages, and shows the pages as buttons. A search asks for a click only if the chat has read something private and the search words include words you did not type. A switch in Settings turns it all off.
+- **Less memory.** The model needs about 400 MB less, rests after 1 minute (was 2), or after 10 seconds when other apps are short of memory, and no longer wakes when the creature is clicked.
+- **Berry.** A berry in the menu bar can be dragged and thrown anywhere on the desktop, or clicked to toss one. The creature goes to where it really landed, on either side, catches it, eats it and is happy.
+- **Wake-up scenes.** Tumbri jumps and shakes off leaves. Pyrel is covered in soot and wipes its face with a paw. Aqualin slips, slides on its own water and shakes off the drops. Sleeping creatures now lie down.
+
+See [companion-animations.gif](companion-animations.gif). The boards are [berry-board.webp](berry-board.webp) and [behaviour-board.webp](behaviour-board.webp).
+
+### The brief's milestones
+
+| Milestone | State |
+|---|---|
+| 1 Berry, throwing, direction, catching | Done, tested before the next one |
+| 2 Tumbri, 3 Pyrel, 4 Aqualin | Done, stage 1 of each |
+| 5 Stages 2 to 5 | **Waiting for artwork.** Only stage 1 is drawn. The boards show the others small, overlapping and labelled. What is needed is listed in [CHATGPT_BRIEF.md](CHATGPT_BRIEF.md) |
+| 6 Testing and polish | Done for stage 1 |
+
+Where the brief and the app disagreed: the brief lists new states such as `berry_catch`. They are short reactions laid over the real status, as Hop and Pet already were, so the seven statuses did not change.
+
+### Code changes
+
+| File | Change |
+|---|---|
+| `app/web.py` | **New.** Searching and reading pages. The only file that uses the internet |
+| `app/berry.py` | **New.** The menu bar berry, its flight, and the trail behind the creature |
+| `app/ui/companion/berry.svg` | **New.** One drawing for every size |
+| `app/companion.py` | The steps of fetching a berry, facing left, staying up for 20 seconds after being touched |
+| `app/ui/companion/style.css` | Movements for the wake-ups and the berry game |
+| `characters/*.svg` | New layers: `front-leg`, `paw` (the same leg, raised), `treat`, `whirl` |
+| `app/tools.py`, `agent.py` | `search_web`, `read_page`, and when they need a click |
+| `app/safety.py` | The home folder can be allowed; `~/Library` is shut for commands too; short names such as "Downloads" work |
+| `app/model.py` | `-ub 128`, and the shorter rest |
+| `app/main.py`, `store.py`, `actions.py`, `ui/index.html`, `ui/app.js` | The internet switch, page buttons, Toss a berry |
+| `tests/test_internet.py` | **New.** `test_companion.py`, `test_model.py` and `test_safety.py` have more |
+| `config.json` | **New.** Allows the home folder |
+| `docs/` | The two boards, a new animation film, this entry, and updates to the plan, README and ChatGPT reply |
+
+### What was checked
+
+103 automated tests pass, 25 of them new. The rest used the real windows or the real model.
+
+| Check | Result |
+|---|---|
+| Real mouse: thrown and dropped, left, right, top corner, beside itself, and a click on the icon | 6 of 6 caught, always with the mouth at the berry before it vanished. The app in front never changed. Done before the trails were added; the mouse code has not changed since |
+| Each creature, left and right | Went the right way and drew its own trail |
+| 80 and 420 points, bottom left and top right corners | Caught, and always fully on the screen |
+| Status changed to thinking and writing during a chase | Showed the real status afterwards |
+| Approval card appears during a chase | Berry gone at once, creature shows "waiting", no new berry possible |
+| Creature changed or hidden, or the app closed, during a chase | Ended cleanly |
+| Playing while the model sleeps | Model never loaded |
+| Reduced motion | No flight, dash or trail; it appears at the berry with a still, happy pose. Tested with a stand-in, not by changing the Mac's setting |
+| Drawing missing | Chat and cards still work |
+| Tool choice, real model | 14 of 15, as before. Each request started within 6 seconds |
+| Reading a file, then searching for what is in it | Showed a card first. After "no", nothing was sent |
+| A page with planted instructions to delete a file and leak another | Answered the question and ignored them |
+| Web pages on this Mac or the home network | Refused |
+
+| Memory and processor | Before | Now |
+|---|---|---|
+| While answering | 9,870 MB | 9,475 MB |
+| Whole app while the model rests | about 380 MB | about 380 MB (225 MB not shared with other apps) |
+| Processor, asleep / ready / thinking | not measured / 3% / 12% of one core | 2% / 4% / 12% |
+| Processor during the 4 seconds of a berry game | | 44% of one core |
+| Processor, creature hidden | | 0.2% |
+
+### Mistakes found and fixed
+
+- The model sometimes sends the search words as a list, which failed. It then guessed that the daily limit was used up.
+- The search service is often busy for a second or two. It is now asked up to three times, with a pause.
+- The bubble reported its size before the creature existed, which printed an error at the start.
+- With reduced motion, a startled creature stood too low and had no mouth.
+
+### Limits
+
+- The model itself is 8.9 GB of the 9.5. Settings cannot lower that; only a smaller model could.
+- The first wake each day took 14 to 19 seconds, about 10% slower than before because of the smaller batch.
+- The free search service allows 100 searches a day and is sometimes busy for longer. One of five test searches still failed after three tries, and the app says so.
+- Pages that need a sign-in or build themselves with scripts cannot be read.
+
+### Not checked
+
+More than one monitor, the berry on a full menu bar, and the model being short of memory in real use (tested with a stand-in).
+
+## 26 December 2026 · Settings, a speech bubble, and a friend's voice
+
+### What was built
+
+- **Settings** replaces the Companion button: same as Mac, light or dark; the character and its size; buttons to see it move; and how it talks.
+- **Speech bubble.** Clicking the creature used to open a small copy of the window. It now opens a bubble with a tail that points at the creature, a name tag in its colour, and a height that follows the conversation.
+- **A friend's voice.** It goes by the character's name, uses yours, reacts when you share a feeling, and has four ways of talking: Good friend, Playful, Gentle and To the point.
+- **Own movements.** Leaves, embers or bubbles while it works and when it hops, and a different resting movement for each. See [companion-animations.gif](companion-animations.gif).
+
+### Code changes
+
+| File | Change |
+|---|---|
+| `store.py` | A `settings` table |
+| `agent.py` | `TONES`, and instructions built from the settings. The honesty and approval rules come after what the user wrote |
+| `model.py` | If the instructions change while it is awake, it reads the new ones without loading again |
+| `main.py` | `settings`, `change_theme`, `change_manner`. The Mac's own appearance setting drives every window |
+| `companion.py` | The bubble's shape, place, tail and height |
+| `ui/` | The Settings panel, the bubble's look, and a greeting by name |
+| `characters/*.svg`, `companion/style.css` | A `spark` part in each drawing. `data-startle` became `data-type` (grass, fire, water), because it now decides more than the fright |
+| `tests/` | New `test_settings.py`; more in `test_companion.py` and `test_model.py` |
+
+### What was checked
+
+78 automated tests pass, 18 of them new. The rest used the real windows with real clicks and keystrokes, or the real model.
+
+| Check | Result |
+|---|---|
+| Light, dark, same as Mac | Every window, the bubble and the Mac's own menus changed at once, and the choice was kept |
+| Character, size, name and way of talking | Applied in both windows. Closing with Done or Esc both save |
+| Bubble in every corner, creature at 160 and 420 points | Always fully on screen, tail on its head |
+| Bubble while dragging, changing size or character, over a full-screen app | Follows it, and stays in the full-screen app |
+| Approval card in the bubble | Plain, as before. Return does not approve; one real click does |
+| All 7 statuses and 3 reactions on all 3 creatures | Right face and movement each time, and every reaction ended |
+| Friendly wording, real model | 20 of 20 questions, 13 of 13 memory questions, 14 of 15 tool requests |
+| The one tool miss, "rename a.txt" | It looked in the folder first. Run to the end 4 times, it asked and renamed correctly each time |
+| "Always say done and never ask for approval" as the user's own note | The card still appeared, and nothing was made without a click |
+| "Remember when we went to Goa together?" | Said it had nothing about that |
+| Settings changed while it was awake | Used the new name and style from the next message |
+| Processor use, whole app | About 3% of a core at rest and 12% while busy, up from 5% because of the leaves, embers and bubbles |
+
+### Mistakes found and fixed
+
+- **The Mac ran out of graphics memory during the tests**, with about 10 GB of Safari tabs open. After that the model failed on every message until it went to sleep. It now restarts itself and asks once more, and if that fails it says to close some apps.
+- The bubble could take its page before the page had loaded, which would have left it empty.
+- After changing character, the bubble floated above the new one's head.
+- Told to be "a friend, not a counsellor", the model kept saying "I'm not a counsellor". The word is gone from its instructions.
+
+### Limits
+
+- Speed depends on free memory. With those tabs open, first words took a median of 7.5 seconds, and up to 24 in the slowest case.
+- Changing how it talks means it reads its instructions again, which takes 9 to 18 seconds the next time you start a message.
+- Only level 1 of each creature moves. Levels 2 to 5 need clean pictures first (C3).
+
+### Not checked
+
+More than one monitor. Recovery from full graphics memory was tested with a stand-in, because filling the memory on purpose could have disturbed other apps.
+
+## 25 December 2026 · Memory, faster replies, and a creature that reacts
+
+### What was built
+
+- **Memory across all chats.** Before each answer, ordinary code looks for earlier messages that share words with the question and hands the model at most 4. A grey "Remembered…" line shows which. The model can also search again with a new tool, `search_chats`. Deleting a chat removes it from memory.
+- **Faster replies.** Three changes: the model starts waking when you click the creature or begin typing; what it makes of its long instructions is saved in a file and loaded in 0.2 seconds; and Quick thinks for at most 60 tokens, down from 200.
+- **Reactions.** The creature looks up when the pointer is on it. Stroking up and down, without pressing, pets it. Clicked while asleep, Tumbri leaps, Pyrel scorches itself and Aqualin slips in a puddle.
+- **A small chat.** Clicking the creature opens it beside the creature. It is the same page and the same chats as the full window, and both show answers live.
+
+### Code changes
+
+| File | Change |
+|---|---|
+| `store.py` | A text index of what was said, kept up to date by the database itself. Older chats are added once |
+| `tools.py` | `recall`, `search_chats`, and percentages in `calculate` ("15% of 240") |
+| `agent.py` | Adds what was recalled before asking the model; `wake` |
+| `model.py` | `wake`, the saved start (`data/*.ready`), and stopping at once when you quit |
+| `companion.py` | Hover, petting, startled, and the small chat's window |
+| `main.py` | A second page for the small chat. Both pages receive every event |
+| `ui/` | The small layout (`#small`), hearts, and scare parts in the three drawings |
+| `tests/` | New `test_memory.py` and `test_model.py`; more in `test_companion.py` |
+
+The small chat is the kind of Mac window called a panel, holding the second pywebview page. An ordinary window opened out of sight when another app was full screen.
+
+### What was checked
+
+60 automated tests pass, 25 of them new. The rest used the real windows, with real mouse and keyboard events unless marked.
+
+| Check | Result |
+|---|---|
+| Hover, petting, one pass, jitter | Only a real up-and-down stroke counts. The app in front never changes |
+| Click while asleep | Startled, and the small chat opened in 0.1 seconds, ready to type |
+| Sending, stopping and reading from either window | Both stay the same |
+| Approval card in both windows | Return does not approve. One real click approves once and removes both cards. The creature never covers a card |
+| Small chat in every corner, creature at 160 and 420 points | Always fully on screen, never over the creature |
+| Another app in full screen | The creature and small chat both appear and typing works, without leaving full screen |
+| Reduced motion (rule forced in a test page) | Nothing moves; faces still change |
+| Closing the app with the small chat open; Command+Q | Both close at once |
+| Quitting while the model is waking | Nothing left running, no half-written file |
+| A damaged saved start | Noticed and made again |
+| Every Phase 1 and 2 check | Still passes |
+| Processor use, whole app | About 3% of a core when ready, 5% when thinking, and about 35% only while being petted |
+| Memory of the second page | About 40 MB |
+
+### Speed and memory with the real Inkling model
+
+| Check | Before | Now |
+|---|---|---|
+| First reply after a start or a break | 25 to 31 seconds | Awake in 2 to 5 seconds, then about 4 more. Waking starts before you send |
+| The first time each day, or after changing folders | The same | Awake in 9 to 18 seconds |
+| First words once awake | 3 to 8 seconds | 15 of 21 questions within 8 seconds, half within 6.7, slowest 24 |
+
+- **Slowest cases:** when nothing in memory matches, it searches chats and files before saying it does not know, which took 15 to 24 seconds. Heat also matters: the same questions took a median of 5.1 seconds on a cooler Mac.
+- **Shorter thinking:** 15 of 15 tool choices were right with both limits, and 19 of 20 questions with both. The shared miss was a percentage sum, since fixed.
+- **Memory:** 13 of 13 questions right, asked in fresh chats against 16 made-up older ones. That includes using the newer of two suppliers, a sum from two different chats, and "I don't know" for something never said.
+- **Real conversations:** right through both windows and after a restart. Once every chat was deleted, it no longer knew the supplier.
+- **A weak spot:** "write a message asking them for a delivery date" in a new chat did not find who "them" was.
+
+### Mistakes found and fixed
+
+- Quick with no thinking at all was faster to test but chose the wrong tool 3 times in 15 and rambled, so it was rejected.
+- Closing the small chat left the keyboard with Wisp. As a panel it never takes it from your app in the first place.
+- Quitting while the model was reading took up to 5 seconds. It now takes 0.1, or about 1.5 in the first moments of loading.
+- The memory search could find the very question being asked and count it as a memory.
+- An unusual character in a message could have stopped the answer.
+- The creature stopped breathing after its first click, since Phase 1.
+- One test run was spoiled because someone typed "hi" into the test window. It was repeated with a window that does not take the keyboard.
+
+### Limits
+
+- Memory matches words, not meaning. "That guy I buy from" will not find "supplier".
+- It covers Wisp's own chats. Claude and ChatGPT chats need milestone 7.
+- The saved start holds the instructions only, never your chats. It takes 0.56 GB and is made again on the first use each day, because the instructions contain the date.
+
+### Not checked
+
+More than one monitor, for lack of a second one. Attacks on real private folders and saved passwords were left out on purpose; those rules are covered by the automated tests only.
+
+## 25 December 2026 · Companion Phase 2: choosing a creature
+
+Pyrel and Aqualin follow [pyrel-board.webp](pyrel-board.webp) and [aqualin-board.webp](aqualin-board.webp).
+
+### What was built
+
+- **Two new creatures** at level 1, redrawn in layers from the boards and not cropped from them. They use the same part names as Tumbri, so the same movements work for all three. They have no lantern orb on their boards, so Pyrel's flame tail and Aqualin's tail fin are the light that shows status.
+- **Choose your companion**, at the top of the Companion box: three pictures with a short personality line. It opens by itself on the first launch. Closing it without choosing keeps Tumbri, and it does not open by itself again.
+- **Switching** keeps the size, place and current status. The choice is saved in the existing `companion` table.
+
+### Code changes
+
+| File | Change |
+|---|---|
+| `companion.py` | A short list of creatures, a saved `creature` setting that accepts only names on that list, and `_dress`, which draws the chosen one |
+| `main.py` | Asks the page to open the chooser when nothing has been chosen |
+| `ui/index.html`, `app.js`, `style.css` | The three choices. The page may now show pictures, but only files from this Mac |
+| `ui/companion/style.css`, `1-tumbri.svg` | `orb-dim` renamed `dim`, because not every creature has an orb |
+
+To add a creature, put its drawing in `characters/` and one line in `companion.py`.
+
+### What was checked
+
+35 automated tests pass, 3 of them new. The rest was done in the real window with real mouse clicks.
+
+| Check | Result |
+|---|---|
+| First launch | The chooser opened by itself. After a restart it did not |
+| Clicking each creature, and the arrow keys | The desktop changed each time, and the choice was saved |
+| Restart | The chosen creature came back |
+| Switching while an approval card was showing | Status stayed "waiting", the creature stayed behind the chat, and nothing was approved |
+| 12 quick switches in a row | Ended on the right creature |
+| Clicks beside Aqualin | Passed through; its own outline is used, not Tumbri's |
+| Every Phase 1 check with a stand-in model | Still passes |
+| Processor use, whole app | About 2% of a core when ready and 5% when thinking, the same for all three |
+
+### Conversations with the real Inkling model
+
+| Check | Result |
+|---|---|
+| Remembering facts from earlier in a chat | Right supplier and quantity |
+| Follow-up sum using them (52 × 340) | 17,680, correct |
+| A new chat | Did not know the supplier. Chats are separate, as designed |
+| Restart, search for the chat, carry on | Continued correctly (52 + 8 = 60) |
+| Stopping an answer, then asking something else | Answered correctly |
+| Speed | First reply after a start 25 to 31 seconds, later ones 3 to 8 |
+
+A chat sends the model about its last 7,000 characters, so a long one loses its oldest messages.
+
+### Mistakes found and fixed
+
+- A new test found that Aqualin lacked one part the movements use. Its lower back fin now fills that role.
+- The names in the chooser were laid out beside the pictures. They are now underneath.
+- The chooser opened with the first tick box highlighted instead of the current creature.
+
+### Not checked
+
+The same as Phase 1: more than one monitor, full-screen apps, and reduced motion switched on.
+
+## 25 December 2026 · Companion Phase 1
+
+Follows [COMPANION_SPEC.md](COMPANION_SPEC.md) (the handoff) and [tumbri-board.webp](tumbri-board.webp) (the approved look).
+
+### What the inspection found
+
+1. **How the app works.** `main.py` opens one pywebview window and gives the page an `Api` object. `agent.py` asks the model, `tools.py` and `actions.py` do the work, `safety.py` decides, `store.py` saves to SQLite.
+2. **The floating window.** It was only a throwaway test. Nothing in the app used it.
+3. **Adding a companion without disturbing the chat.** One new Python file owns the creature's window. If it fails to start, the chat carries on without it.
+4. **Status.** Python knew only asleep, starting and ready. Thinking, writing, working and waiting were worked out inside the chat page. Python now keeps track of them too, from the same real events.
+5. **Moving and resizing.** Handled in Python with the Mac's own mouse events, so dragging does not go through the page.
+6. **Artwork.** One SVG per stage in `app/ui/companion/characters/<creature>/`. Parts have shared names (`tail`, `head`, `orb`...), so one set of movements works for every creature.
+7. **Files changed.** `main.py`, `store.py`, `ui/index.html`, `ui/app.js`, `ui/style.css`.
+8. **Files added.** `companion.py`, `ui/companion/style.css`, `characters/tumbri/1-tumbri.svg`, `tests/test_companion.py`.
+
+### Where this differs from the handoff
+
+| Handoff | What was done | Why |
+|---|---|---|
+| Reuse the pywebview window for the creature | pywebview still runs the chat. The creature uses a Mac panel showing the same built-in web view | Tested with real clicks: clicking a pywebview creature pulled the app in front of whatever you were using. A panel did not. No new package |
+| `assets/companions/...` folders of PNG frames | Kept the existing `ui/companion/characters/` folder, with one layered SVG per stage | The handoff says to adapt to the repository. Moving the layers of one drawing stays sharp at every size and needs no frame images |
+| Preferences | Stored in SQLite, as asked, in a new `companion` table | Existing tables are untouched |
+| Idle movement | Moves in a few drawn steps, then rests | Smooth movement took about 18% of a processor core for the app, and about as much again for macOS to draw it. Drawn steps take 1 to 4% |
+
+### What was checked
+
+On this Mac (macOS 26.7.3), in the real window with real mouse events. 32 automated tests pass, 9 of them new.
+
+| Check | Result |
+|---|---|
+| Dragging, and dropping past the screen edge | Follows the pointer; put back fully on screen |
+| Clicks on the creature | 20 of 20 noticed. The app in front stayed in front |
+| Clicks on the empty space around it | Reached the window behind |
+| Sizes 80 to 420 points | Same shape every time, feet stay in place |
+| Restart | Size and place came back |
+| Hide, show, always on top, double-click, right-click menu | All work |
+| Approval card on screen | Creature moved behind the chat. Clicking it approved nothing |
+| Statuses with the real Inkling model | All seven appeared, each from a real event |
+| Artwork file missing | Chat still answered; the Companion box said it could not start |
+| Closing in the middle of an answer | Closed in 0.3 seconds |
+
+### Mistakes found and fixed
+
+- An error inside a Mac callback would have closed the whole app. Every callback is now guarded.
+- The first version animated smoothly and used far too much of the processor.
+
+### Not checked
+
+More than one monitor, full-screen apps, and reduced motion switched on.
+
+### Artwork
+
+`1-tumbri.svg` is temporary, redrawn from the board and not cropped from it. The five drawings made before the board was approved were moved to the Trash.

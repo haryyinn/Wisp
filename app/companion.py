@@ -1,0 +1,517 @@
+"""Shows the creature in its own see-through window on the desktop.
+
+It is told one word at a time, such as "thinking". Its page runs no scripts of its own and cannot call Python,
+so it can never approve or do anything. Clicking it only opens a speech bubble, which holds the small chat page.
+If the creature fails, the chat carries on without it."""
+
+import math
+import time
+from pathlib import Path
+
+import AppKit
+import WebKit
+from PyObjCTools import AppHelper
+
+import store
+from berry import PICTURE, Berry, animate, ease, less_motion, safely, trail
+
+FOLDER = Path(__file__).resolve().parent / "ui" / "companion"
+CREATURES = {  # to add one, put its drawing in characters/ and a line here
+    "tumbri": "Curious, nurturing and helpful",
+    "pyrel": "Energetic, cheerful and encouraging",
+    "aqualin": "Calm, playful and dependable",
+}
+KINDS = {"tumbri": "grass", "pyrel": "fire", "aqualin": "water"}
+SHAPE = 960 / 1020  # width compared with height, the same for every creature
+
+STATUSES = ("asleep", "starting", "ready", "thinking", "writing", "working", "waiting")
+SIZES = {"Small": 110, "Medium": 160, "Large": 230, "Extra large": 320}  # height in points
+SMALLEST, LARGEST = 80, 420
+DEFAULTS = {"creature": "tumbri", "shown": True, "on_top": True, "height": SIZES["Medium"], "x": None, "y": None}  # x, y: its feet
+
+PAGE = """<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<style>{style}</style><body data-status="{status}">{artwork}
+<svg class="hearts" viewBox="0 -60 960 1020"><path d="M880 250c-40-34-62-58-62-86 0-20 15-35 34-35 12 0 23 6 28 16 5-10 16-16 28-16 19 0 34 15 34 35 0 28-22 52-62 86z"/><path d="M800 190c-28-24-44-41-44-61 0-14 11-25 24-25 9 0 16 4 20 11 4-7 11-11 20-11 13 0 24 11 24 25 0 20-16 37-44 61z"/></svg>"""
+PLAYS = ("hop", "petted", "startled", "berry")  # what the buttons in Settings can show
+ACTS = {"hop": 0.9, "startled": 2.8, "petted": 1.4, "notice": 1.5, "crouch": 0.6, "dash": 1, "catch": 0.7, "enjoy": 2.2}  # the longest each can last, in seconds
+STAYS_UP = 20  # seconds it stays awake after being touched, even if the model sleeps
+LEAP = 0.1  # how high it jumps to catch a berry, compared with its height
+LYING = 0.09  # how much lower it is while it sleeps
+MOUTH = 0.83, 0.64  # how far across and down the drawing its mouth is, the same for every creature
+HEAD = 0.73  # how far across the drawing its head is, the same for every creature
+BUBBLE_WIDTH, SHORTEST, TALLEST = 348, 140, 480  # the speech bubble, in points
+STROKE = 0.06  # how far the pointer must travel for one stroke, compared with the creature's height
+
+
+class Companion:
+    """Call the methods without an underscore from any thread. Everything else runs on the Mac's main thread."""
+
+    def __init__(self, chat, small):
+        self._chat, self._small = chat, small  # the pywebview windows: the main one, and the one whose page is in the bubble
+        saved = store.companion()
+        self.chosen = saved.get("creature") in CREATURES
+        self._settings = {**DEFAULTS, **saved}
+        if not self.chosen:
+            self._settings["creature"] = DEFAULTS["creature"]
+        self._status = "asleep"
+        self._panel = None
+        self._bubble_height = SHORTEST
+        self._grip = None  # where the creature is being held while it is dragged
+        self._noticed = False  # whether the pointer is over it
+        self._act, self._act_ends = None, 0
+        self._awake_until = 0
+        self._faces_left = False
+        self._play = self._trail = None  # the steps of fetching a berry, and what it leaves behind on the way
+        self._strokes, self._stroked, self._way, self._turn = 0, 0, 1, 0  # how many, when, which way, and where it last turned
+        self._on_main(self._open)
+        chat.events.moved += lambda *_: self._status == "waiting" and self._on_main(self._layer)
+        chat.events.resized += lambda *_: self._status == "waiting" and self._on_main(self._layer)
+
+    def settings(self):
+        """What the chat window's Companion box shows, or None if the creature could not start."""
+        if not self._panel:
+            return None
+        chosen = {name: self._settings[name] for name in ("creature", "shown", "on_top", "height")}
+        creatures = [
+            {"id": name, "name": name.capitalize(), "about": about, "picture": f"companion/{_drawing(name)}"}
+            for name, about in CREATURES.items()
+        ]
+        return {**chosen, "creatures": creatures, "sizes": SIZES, "smallest": SMALLEST, "largest": LARGEST}
+
+    def change(self, name, value, save=True):
+        if name == "height":
+            value = min(max(round(value), SMALLEST), LARGEST)
+        elif name == "creature":
+            if value not in CREATURES:
+                return
+        elif name not in ("shown", "on_top") or not isinstance(value, bool):
+            return
+        new_look = name == "creature" and value != self._settings[name]
+        self._settings[name] = value
+        if save:
+            store.save_companion(name, value)
+        self._on_main(self._end_play)
+        if new_look:
+            self._on_main(self._dress)
+        self._on_main(self._place)
+
+    def react(self, status):
+        if status in STATUSES and status != self._status:
+            self._status = status
+            self._on_main(self._show_status)
+
+    def play(self, act):
+        """Show a reaction, for the buttons in Settings."""
+        if act in PLAYS:
+            self._on_main(self._berry.toss if act == "berry" else lambda: self._play or self._react(act))
+
+    def close_small(self):
+        self._on_main(self._close_bubble)
+
+    def fit_small(self, height):
+        """The page says how tall the conversation is, so the bubble grows with it."""
+        self._bubble_height = min(max(round(height), SHORTEST), TALLEST)
+        self._on_main(self._place_bubble)
+
+    def _on_main(self, task):
+        AppHelper.callAfter(lambda: safely(task) if self._panel or task == self._open else None)
+
+    # ---------- The window ----------
+
+    def _open(self):
+        # A panel, because clicking an ordinary window would pull the chat in front of the user's work.
+        style = AppKit.NSWindowStyleMaskBorderless | AppKit.NSWindowStyleMaskNonactivatingPanel
+        panel = AppKit.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(
+            ((0, 0), (100, 100)), style, AppKit.NSBackingStoreBuffered, False
+        )
+        panel.setReleasedWhenClosed_(False)
+        panel.setOpaque_(False)
+        panel.setBackgroundColor_(AppKit.NSColor.clearColor())
+        panel.setHasShadow_(False)
+        panel.setHidesOnDeactivate_(False)
+        panel.setCanHide_(False)
+        panel.setIgnoresMouseEvents_(True)
+        panel.setCollectionBehavior_(
+            AppKit.NSWindowCollectionBehaviorCanJoinAllSpaces
+            | AppKit.NSWindowCollectionBehaviorStationary
+            | AppKit.NSWindowCollectionBehaviorFullScreenAuxiliary
+        )
+
+        options = WebKit.WKWebViewConfiguration.alloc().init()
+        options.setWebsiteDataStore_(WebKit.WKWebsiteDataStore.nonPersistentDataStore())
+        options.defaultWebpagePreferences().setAllowsContentJavaScript_(False)
+        self._page = WebKit.WKWebView.alloc().initWithFrame_configuration_(((0, 0), (100, 100)), options)
+        self._page.setValue_forKey_(False, "drawsBackground")
+        panel.setContentView_(self._page)
+
+        # The speech bubble is a panel too, so typing in it leaves the user's app in front, even a full-screen one.
+        self._bubble = Bubble.alloc().initWithContentRect_styleMask_backing_defer_(
+            ((0, 0), (BUBBLE_WIDTH, TALLEST)), style, AppKit.NSBackingStoreBuffered, False
+        )
+        self._bubble.setReleasedWhenClosed_(False)
+        self._bubble.setHidesOnDeactivate_(False)
+        self._bubble.setOpaque_(False)
+        self._bubble.setBackgroundColor_(AppKit.NSColor.clearColor())
+        self._bubble.setHasShadow_(False)  # the page draws its own
+        self._bubble.setLevel_(AppKit.NSFloatingWindowLevel + 1)  # above the creature, so it can never cover an approval card
+        self._bubble.setCollectionBehavior_(
+            AppKit.NSWindowCollectionBehaviorCanJoinAllSpaces | AppKit.NSWindowCollectionBehaviorFullScreenAuxiliary
+        )
+        self._bubble_page = self._small.native.contentView()
+        self._bubble_page.setValue_forKey_(False, "drawsBackground")
+        self._bubble.setContentView_(self._bubble_page)
+        self._dress()
+
+        # Moves are watched everywhere, only to know when the pointer is over the creature.
+        ours = AppKit.NSEventMaskLeftMouseDown | AppKit.NSEventMaskLeftMouseDragged | AppKit.NSEventMaskLeftMouseUp
+        ours |= AppKit.NSEventMaskRightMouseDown | AppKit.NSEventMaskMouseMoved
+        self._watching = [
+            AppKit.NSEvent.addLocalMonitorForEventsMatchingMask_handler_(ours, lambda event: safely(self._mouse, event)),
+            AppKit.NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(
+                AppKit.NSEventMaskMouseMoved, lambda _: safely(self._notice_pointer)
+            ),
+        ]
+        self._panel = panel
+        self._berry = Berry(self._may_play, self._notice_berry, self._fetch)
+        self._place()
+
+    def _dress(self):
+        """Show the chosen creature."""
+        artwork = FOLDER / _drawing(self._settings["creature"])
+        self._outline = _outline(artwork)
+        self._crown = next(down / 100 for down in range(100) if self._outline(HEAD, down / 100))  # where its head starts
+        drawing = artwork.read_text().replace("<!--berry-->", PICTURE.read_text())  # the one it holds
+        page = PAGE.format(style=(FOLDER / "style.css").read_text(), status=self._looks(), artwork=drawing)
+        self._page.loadHTMLString_baseURL_(page, None)
+
+    def _place(self):
+        """Apply the size, position and choices, keeping the whole creature on a screen."""
+        height = self._settings["height"]
+        width = height * SHAPE
+        x, y = self._settings["x"], self._settings["y"]
+        screens = AppKit.NSScreen.screens()
+        area = screens[0].visibleFrame()
+        if x is None:
+            x, y = AppKit.NSMaxX(area), AppKit.NSMinY(area)
+        for screen in screens:
+            if AppKit.NSPointInRect((x, y + height / 2), screen.frame()):
+                area = screen.visibleFrame()
+        left = min(max(x - width / 2, AppKit.NSMinX(area)), AppKit.NSMaxX(area) - width)
+        bottom = min(max(y, AppKit.NSMinY(area)), AppKit.NSMaxY(area) - height)
+        self._panel.setFrame_display_(((left, bottom), (width, height)), True)
+
+        self._berry.size = min(max(0.21 * height, 26), 88)
+        self._berry.show(self._settings["shown"])
+        self._place_bubble()
+        if not self._settings["shown"]:
+            self._panel.orderOut_(None)
+            self._bubble.orderOut_(None)
+        elif not self._panel.isVisible():
+            self._panel.orderFrontRegardless()
+        self._layer()
+
+    def _layer(self):
+        """Float above other windows, but step behind the chat rather than cover an approval card."""
+        chat = self._chat.native
+        in_the_way = (
+            self._status == "waiting" and chat.isVisible() and AppKit.NSIntersectsRect(self._panel.frame(), chat.frame())
+        )
+        floating = self._settings["on_top"] and not in_the_way
+        self._panel.setLevel_(AppKit.NSFloatingWindowLevel if floating else AppKit.NSNormalWindowLevel)
+        if in_the_way and self._panel.isVisible():
+            self._panel.orderWindow_relativeTo_(AppKit.NSWindowBelow, chat.windowNumber())
+
+    def _looks(self):
+        """What it shows: what the assistant is doing, except that it stays up for a while after being touched."""
+        if self._status == "asleep" and (self._bubble.isVisible() or time.monotonic() < self._awake_until):
+            return "ready"
+        return self._status
+
+    def _stay_up(self):
+        self._awake_until = time.monotonic() + STAYS_UP
+        AppHelper.callLater(STAYS_UP + 0.1, safely, self._show_status)
+
+    def _show_status(self):
+        if self._page.isLoading():
+            AppHelper.callLater(0.1, safely, self._show_status)
+            return
+        if self._status == "waiting":
+            self._end_play()  # nothing may distract from an approval card
+        self._draw(f"document.body.dataset.status = '{self._looks()}'")
+        self._berry.dim(not self._may_play())
+        self._layer()
+
+    def _draw(self, script):
+        self._page.evaluateJavaScript_completionHandler_(script, None)
+
+    def _react(self, act):
+        """Play a short reaction once. More strokes make petting last longer without starting it again."""
+        if not (act == self._act == "petted"):
+            self._draw(f"document.body.dataset.act = ''; void document.body.offsetWidth; document.body.dataset.act = '{act}'")
+        self._act, self._act_ends = act, time.monotonic() + ACTS[act]
+        AppHelper.callLater(ACTS[act], safely, self._calm_down)
+
+    def _calm_down(self):
+        if self._act and time.monotonic() > self._act_ends - 0.05:
+            self._act = None
+            self._show_status()
+            self._draw("document.body.dataset.act = ''")
+
+    # ---------- The berry ----------
+
+    def _may_play(self):
+        return self._settings["shown"] and self._status != "waiting" and not self._play
+
+    def _notice_berry(self, berry):
+        """It has been thrown: look that way."""
+        self._stay_up()
+        self._face(berry[0] < AppKit.NSMidX(self._panel.frame()))
+        self._play = iter(())  # no second berry until this one is eaten
+        self._berry.dim(True)
+        self._react("notice")
+
+    def _face(self, left):
+        self._faces_left = left
+        self._draw(f"document.body.classList.toggle('left', {'true' if left else 'false'})")
+
+    def _fetch(self, berry):
+        self._play = self._fetching(berry)
+        self._perform(self._play)
+
+    def _perform(self, play):
+        """Do the next step of a play. Each step says how many seconds later the next one comes."""
+        if play is self._play:
+            wait = next(play, None)
+            if wait is None:
+                self._end_play()
+            else:
+                AppHelper.callLater(wait, safely, self._perform, play)
+
+    def _fetching(self, berry):
+        """Go to where the berry really is, jump, catch it and enjoy it."""
+        talking = self._bubble.isVisible()
+        self._bubble.orderOut_(None)
+        self._panel.setIgnoresMouseEvents_(True)
+        start = self._panel.frame()
+        end = self._beside(berry)
+        far = math.dist(start.origin, end)
+        self._settings["x"], self._settings["y"] = end[0] + start.size.width / 2, end[1]
+        seconds = 0 if less_motion() else min(max(far / 2200, 0.25), 0.55)
+        if far > 20:
+            self._react("crouch")
+            yield 0.4
+            self._react("dash")
+            glide = lambda part: self._panel.setFrameOrigin_([a + (b - a) * ease(part) for a, b in zip(start.origin, end)])
+            if seconds and far > start.size.width / 2:
+                height = start.size.height
+                middle = start.size.width / 2, height * (0.12 if KINDS[self._settings["creature"]] == "water" else 0.42)  # water runs along the ground
+                self._trail = trail(KINDS[self._settings["creature"]], *([a + b for a, b in zip(corner, middle)] for corner in (start.origin, end)), height, seconds)
+            animate(seconds, glide)
+            yield seconds + 0.05
+        self._panel.setFrameOrigin_(end)
+        self._react("catch")
+        mouth = self._mouth()[0], self._mouth()[1] + LEAP * start.size.height
+        animate(0 if less_motion() else 0.22, lambda part: self._berry.move([a + (b - a) * part for a, b in zip(berry, mouth)]))
+        yield 0.25
+        self._berry.gone()
+        yield 0.3
+        self._react("enjoy")
+        yield 1.9
+        if talking:
+            self._place_bubble()
+            self._bubble.orderFrontRegardless()
+
+    def _beside(self, berry):
+        """The corner of its window that puts its mouth over the berry and its feet level with it, without leaving the screen."""
+        width, height = self._panel.frame().size
+        area = next((screen for screen in AppKit.NSScreen.screens() if AppKit.NSPointInRect(berry, screen.frame())), AppKit.NSScreen.screens()[0]).visibleFrame()
+        across = 1 - MOUTH[0] if self._faces_left else MOUTH[0]
+        left = min(max(berry[0] - across * width, AppKit.NSMinX(area)), AppKit.NSMaxX(area) - width)
+        bottom = min(max(berry[1] - self._berry.size / 2, AppKit.NSMinY(area)), AppKit.NSMaxY(area) - height)
+        return left, bottom
+
+    def _mouth(self):
+        (left, bottom), (width, height) = self._panel.frame()
+        return left + (1 - MOUTH[0] if self._faces_left else MOUTH[0]) * width, bottom + (1 - MOUTH[1]) * height
+
+    def _end_play(self):
+        """The berry is eaten, or something more important came up. Either way it is where it was going, and shows its real status again."""
+        if not self._play:
+            return
+        self._play = None
+        self._berry.gone()
+        if self._trail:
+            self._trail.orderOut_(None)
+        self._stay_up()
+        store.save_companion("x", self._settings["x"])
+        store.save_companion("y", self._settings["y"])
+        self._place()
+        if self._act in ("notice", "crouch", "dash", "catch", "enjoy"):
+            self._act = None
+            self._draw("document.body.dataset.act = ''")
+        self._show_status()
+
+    # ---------- The mouse ----------
+
+    def _mouse(self, event):
+        """Return the event to pass it on, or nothing to keep it: the creature's own page has nothing to click."""
+        if self._berry.mouse(event):
+            return None
+        if event.window() != self._panel:
+            safely(self._notice_pointer)
+            return event
+        kind = event.type()
+        if kind == AppKit.NSEventTypeRightMouseDown or (
+            kind == AppKit.NSEventTypeLeftMouseDown and event.modifierFlags() & AppKit.NSEventModifierFlagControl
+        ):
+            self._menu()
+        elif kind == AppKit.NSEventTypeLeftMouseDown:
+            self._hold()
+        elif kind == AppKit.NSEventTypeLeftMouseDragged:
+            self._drag()
+        elif kind == AppKit.NSEventTypeLeftMouseUp:
+            self._let_go(event.clickCount())
+        else:
+            self._notice_pointer()
+
+    def _notice_pointer(self):
+        """Catch clicks only on the creature itself, so the empty space around it never gets in the way. It looks up when touched."""
+        if self._grip or self._play:
+            return
+        pointer, frame = AppKit.NSEvent.mouseLocation(), self._panel.frame()
+        across = (pointer.x - frame.origin.x) / frame.size.width
+        across = 1 - across if self._faces_left else across
+        down = 1 - (pointer.y - frame.origin.y) / frame.size.height
+        touching = self._panel.isVisible() and self._outline(across, down - (LYING if self._looks() == "asleep" else 0))
+        self._panel.setIgnoresMouseEvents_(not touching)
+        if touching != self._noticed:
+            self._noticed, self._turn = touching, down
+            self._draw(f"document.body.classList.toggle('noticed', {'true' if touching else 'false'})")
+        if touching:
+            self._feel(down)
+
+    def _feel(self, down):
+        """Moving up and down on it, without pressing, is petting."""
+        if (down - self._turn) * self._way >= 0:  # still going the same way
+            self._turn = down
+        elif abs(down - self._turn) > STROKE:
+            now = time.monotonic()
+            self._strokes = self._strokes + 1 if now - self._stroked < 0.9 else 1
+            self._stroked, self._way, self._turn = now, -self._way, down
+            if self._strokes > 1:
+                self._react("petted")
+
+    def _hold(self):
+        pointer, corner = AppKit.NSEvent.mouseLocation(), self._panel.frame().origin
+        self._grip, self._start, self._moved = (pointer.x - corner.x, pointer.y - corner.y), pointer, False
+
+    def _drag(self):
+        if not self._grip:
+            return
+        pointer = AppKit.NSEvent.mouseLocation()
+        if abs(pointer.x - self._start.x) + abs(pointer.y - self._start.y) > 4:  # a shaky click is still a click
+            self._moved = True
+        if self._moved:
+            self._panel.setFrameOrigin_((pointer.x - self._grip[0], pointer.y - self._grip[1]))
+            self._place_bubble()
+
+    def _let_go(self, clicks):
+        held, self._grip = self._grip, None
+        if held and self._moved:
+            self._remember_place()
+            self._place()
+            self._remember_place()
+            store.save_companion("x", self._settings["x"])
+            store.save_companion("y", self._settings["y"])
+        elif held and clicks == 2:
+            self._open_chat()
+        elif held:
+            asleep = self._looks() == "asleep"
+            self._stay_up()
+            self._react("startled" if asleep else "hop")
+            if self._bubble.isVisible():
+                self._bubble.orderOut_(None)
+            else:
+                self._place_bubble()
+                self._bubble.makeKeyAndOrderFront_(None)
+
+    def _place_bubble(self):
+        """Put the bubble over the creature's head, or under its feet when there is more room there, with its tail pointing at it."""
+        creature = self._panel.frame()
+        area = (self._panel.screen() or AppKit.NSScreen.screens()[0]).visibleFrame()
+        crown = AppKit.NSMaxY(creature) - self._crown * creature.size.height
+        above, below = AppKit.NSMaxY(area) - crown, creature.origin.y - AppKit.NSMinY(area)
+        over = above >= min(below, TALLEST)
+        height = min(self._bubble_height, above if over else below)
+        head = creature.origin.x + (1 - HEAD if self._faces_left else HEAD) * creature.size.width
+        left = min(max(head - BUBBLE_WIDTH / 2, AppKit.NSMinX(area)), AppKit.NSMaxX(area) - BUBBLE_WIDTH)
+        bottom = crown if over else creature.origin.y - height
+        self._bubble.setFrame_display_(((left, bottom), (BUBBLE_WIDTH, height)), True)
+        self._bubble_page.evaluateJavaScript_completionHandler_(
+            f"document.body.dataset.tail = '{'down' if over else 'up'}'; document.body.style.setProperty('--tail', '{head - left}px')", None
+        )
+
+    def _remember_place(self):
+        frame = self._panel.frame()
+        self._settings["x"], self._settings["y"] = frame.origin.x + frame.size.width / 2, frame.origin.y
+
+    def _close_bubble(self):
+        self._bubble.orderOut_(None)
+        self._show_status()
+
+    def _open_chat(self):
+        self._close_bubble()
+        self._chat.restore()
+        self._chat.show()
+
+    def _menu(self):
+        menu, self._target = AppKit.NSMenu.alloc().init(), MenuTarget.alloc().init()
+
+        def add(title, action, ticked=False):
+            item = menu.addItemWithTitle_action_keyEquivalent_(title, "choose:", "")
+            item.setTarget_(self._target)
+            item.setRepresentedObject_(action)
+            item.setState_(ticked)
+
+        add("Open full chat", self._open_chat)
+        menu.addItem_(AppKit.NSMenuItem.separatorItem())
+        for name, height in SIZES.items():
+            add(name, lambda height=height: self.change("height", height), height == self._settings["height"])
+        menu.addItem_(AppKit.NSMenuItem.separatorItem())
+        add("Hide", lambda: self.change("shown", False))
+        menu.popUpMenuPositioningItem_atLocation_inView_(None, AppKit.NSEvent.mouseLocation(), None)
+
+
+class Bubble(AppKit.NSPanel):
+    def canBecomeKeyWindow(self):
+        return True  # a window without a title bar does not take typing unless it says so
+
+
+class MenuTarget(AppKit.NSObject):
+    def choose_(self, item):
+        safely(item.representedObject())
+
+
+def _drawing(creature):
+    return f"characters/{creature}/1-{creature}.svg"
+
+
+def _outline(artwork):
+    """Return a check for whether a spot, given as two fractions, is on the drawing or on empty space."""
+    wide, high = round(100 * SHAPE), 100
+    picture = AppKit.NSImage.alloc().initWithContentsOfFile_(str(artwork))
+    dots = AppKit.NSBitmapImageRep.alloc().initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel_(
+        None, wide, high, 8, 4, True, False, AppKit.NSCalibratedRGBColorSpace, 0, 0
+    )
+    AppKit.NSGraphicsContext.saveGraphicsState()
+    AppKit.NSGraphicsContext.setCurrentContext_(AppKit.NSGraphicsContext.graphicsContextWithBitmapImageRep_(dots))
+    picture.drawInRect_(((0, 0), (wide, high)))
+    AppKit.NSGraphicsContext.restoreGraphicsState()
+
+    def on_drawing(across, down):
+        if not (0 <= across < 1 and 0 <= down < 1):
+            return False
+        return dots.colorAtX_y_(int(across * wide), int(down * high)).alphaComponent() > 0.5
+
+    return on_drawing

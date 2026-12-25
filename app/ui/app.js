@@ -1,0 +1,443 @@
+// Runs the window: sends messages to Python and shows what comes back.
+
+const find = (id) => document.getElementById(id);
+const STATUS = { asleep: "Asleep, wakes when you ask", starting: "Waking up", ready: "Ready" };
+
+let api;
+let openChat = null;   // id of the chat on screen, or null for a new one
+let live = null;       // the answer being written, shown in both windows: { chat, text, stage, element, writing, card }
+let modelStatus = "asleep";
+const small = location.hash === "#small"; // this page is also the speech bubble beside the creature
+document.body.classList.toggle("small", small);
+
+// ---------- Saved chats ----------
+
+async function showChats() {
+  const search = find("search").value.trim();
+  const chats = await api.list_chats(search);
+  if (search !== find("search").value.trim()) return; // a newer search is on its way
+  find("chats").replaceChildren(...chats.map(chatRow));
+  if (!chats.length) {
+    const empty = document.createElement("p");
+    empty.textContent = search ? "No chats match." : "Your chats will appear here.";
+    find("chats").append(empty);
+  }
+}
+
+function chatRow({ id, title }) {
+  const row = document.createElement("div");
+  row.className = id === openChat ? "chat open" : "chat";
+
+  const name = document.createElement("button");
+  name.className = "title";
+  name.textContent = name.title = title;
+  name.onclick = () => showChat(id);
+
+  const remove = document.createElement("button");
+  remove.className = "delete";
+  remove.textContent = "Delete";
+  remove.setAttribute("aria-label", `Delete ${title}`);
+  remove.onblur = () => { remove.textContent = "Delete"; remove.classList.remove("sure"); };
+  remove.onclick = async () => {
+    if (!remove.classList.contains("sure")) {
+      remove.textContent = "Sure?";
+      remove.classList.add("sure");
+      remove.focus();
+      return;
+    }
+    if (live?.chat === id) await api.stop();
+    await api.delete_chat(id);
+    if (openChat === id) showChat(null);
+    else showChats();
+  };
+
+  row.append(name, remove);
+  return row;
+}
+
+async function showChat(id) {
+  openChat = id;
+  notify("");
+  const messages = id ? await api.messages(id) : [];
+  if (openChat !== id) return; // another chat was opened meanwhile
+  if (live && live.chat === id) messages.length = messages.findLastIndex(({ role }) => role === "user") + 1; // the rest is in live
+  find("messages").replaceChildren(...messages.map(({ role, content }) => (role === "step" ? stepRow(JSON.parse(content)) : bubble(role, content))));
+  if (live && live.chat === id) find("messages").append(live.element);
+  find("welcome").hidden = messages.length > 0;
+  find("scroll").scrollTop = find("scroll").scrollHeight;
+  find("input").focus();
+  showChats();
+}
+
+// ---------- Messages ----------
+
+function bubble(role, text) {
+  const element = document.createElement("article");
+  element.className = `message ${role}`;
+  if (role === "user") element.textContent = text;
+  else element.innerHTML = formatMessage(text);
+  return element;
+}
+
+// Shows what a tool did. Click it to see exactly what it returned.
+function stepRow({ title, result, files }) {
+  const row = document.createElement("div");
+  const details = document.createElement("details");
+  details.className = "step";
+  const summary = document.createElement("summary");
+  summary.textContent = title;
+  const output = document.createElement("pre");
+  output.textContent = result;
+  details.append(summary, output);
+  row.append(details);
+
+  if (files.length) {
+    const list = document.createElement("div");
+    list.className = "files";
+    list.append(...files.map((file) => {
+      const button = document.createElement("button");
+      button.className = "file";
+      button.title = file.path || file.url;
+      const about = document.createElement("span");
+      about.textContent = file.about;
+      button.append(file.name, about);
+      button.onclick = async () => notify((await (file.url ? api.open_page(file.url) : api.open_file(file.path))) || "");
+      return button;
+    }));
+    row.append(list);
+  }
+  return row;
+}
+
+// Shows exactly what will happen and waits for a click. Return never approves it.
+function showCard({ id, title, detail, note, button }) {
+  addStep(null);
+  const card = live.card = document.createElement("section");
+  card.className = "card";
+  card.setAttribute("aria-label", "Approval needed");
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  const exact = document.createElement("pre");
+  exact.textContent = detail;
+  const about = document.createElement("p");
+  about.textContent = note;
+
+  const [yes, no] = [button, "Don't"].map((text) => {
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.textContent = text;
+    choice.onclick = () => {
+      card.querySelectorAll("button").forEach((each) => { each.disabled = true; });
+      api.decide(id, choice === yes);
+    };
+    return choice;
+  });
+  yes.className = "yes";
+  yes.disabled = true; // a click meant for something else must not land here
+  setTimeout(() => { yes.disabled = false; }, 700);
+
+  card.append(heading, exact, about, yes, no);
+  live.writing.before(card);
+  live.stage = "Waiting for you";
+  drawLive();
+  card.scrollIntoView({ block: "nearest" });
+}
+
+function startLive(chat) {
+  live = { chat, text: "", stage: "Thinking", element: document.createElement("div"), writing: bubble("assistant", "") };
+  live.element.append(live.writing);
+}
+
+async function send(text) {
+  if (live || !text.trim()) return;
+  const mode = document.querySelector("[name=mode]:checked").value;
+  const chat = openChat;
+  startLive(chat);
+  notify("");
+  find("welcome").hidden = true;
+  const question = bubble("user", text.trim());
+  find("messages").append(question, live.element);
+  find("input").value = "";
+  resizeInput();
+  drawLive();
+  find("scroll").scrollTop = find("scroll").scrollHeight;
+
+  const result = await api.send(chat, text, mode);
+  if (result.error) {
+    question.remove();
+    live.element.remove();
+    live = null;
+    find("input").value = text;
+    resizeInput();
+    find("welcome").hidden = find("messages").childElementCount > 0;
+    drawStatus();
+    notify(result.error);
+    return;
+  }
+  if (live) live.chat = result.chat_id;
+  if (openChat === chat) openChat = result.chat_id;
+  showChats();
+}
+
+// Python calls this for every piece of news.
+function receive(event) {
+  if (event.kind === "status") {
+    modelStatus = event.status;
+    drawLive();
+  } else if (event.kind === "done") {
+    finish(event);
+  } else if (event.kind === "choose") { // the first time the app runs
+    if (!small) api.companion().then((ready) => { if (ready) find("settings-button").click(); });
+  } else if (event.kind === "settings") {
+    personalise();
+  } else {
+    if (!live) { // the question was asked in the other window
+      startLive(event.chat_id);
+      if (openChat === event.chat_id) showChat(openChat);
+    }
+    live.chat = event.chat_id;
+    if (event.kind === "card") {
+      showCard(event.piece);
+    } else if (event.kind === "decided") {
+      live.card?.remove();
+      live.card = null;
+      live.stage = "Working";
+    } else {
+      if (event.kind === "step") addStep(event.piece);
+      else live.text += event.piece;
+      live.stage = live.text ? "Writing" : "Thinking";
+    }
+    if (!live.waitingToDraw) {
+      live.waitingToDraw = true;
+      requestAnimationFrame(drawLive);
+    }
+  }
+}
+
+// Finish the text so far, show the step if there is one, and carry on writing below it.
+function addStep(step) {
+  if (live.text) live.writing.innerHTML = formatMessage(live.text);
+  else live.writing.remove();
+  live.text = "";
+  live.writing = bubble("assistant", "");
+  live.card?.remove();
+  live.card = null;
+  if (step) live.element.append(stepRow(step));
+  live.element.append(live.writing);
+}
+
+function drawLive() {
+  if (live) {
+    live.waitingToDraw = false;
+    const scroll = find("scroll");
+    const atBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 60;
+    if (live.text) live.writing.innerHTML = formatMessage(live.text);
+    else live.writing.innerHTML = live.card ? "" : `<p class="waiting">${live.stage === "Working" ? "Working…" : modelStatus === "ready" ? "Thinking…" : "Waking up the model…"}</p>`;
+    if (atBottom) scroll.scrollTop = scroll.scrollHeight;
+  }
+  drawStatus();
+}
+
+function finish({ chat_id, error }) {
+  const ended = live;
+  live = null;
+  if (ended?.text) ended.writing.innerHTML = formatMessage(ended.text);
+  else ended?.writing.remove();
+  ended?.card?.remove();
+  if (error && openChat === chat_id) notify(error);
+  drawStatus();
+  showChats();
+}
+
+function drawStatus() {
+  find("status").textContent = live && (live.card || modelStatus === "ready") ? live.stage : STATUS[modelStatus];
+  find("send").textContent = live ? "Stop" : "Send";
+  find("send").classList.toggle("stop", Boolean(live));
+}
+
+function notify(text) {
+  find("notice").textContent = text;
+}
+
+// ---------- Folders ----------
+
+async function showFolders(problem = "") {
+  const folders = await api.folders();
+  find("choose-folders").hidden = folders.length > 0;
+  find("folder-problem").textContent = problem;
+  find("folder-list").replaceChildren(...folders.map((folder) => {
+    const item = document.createElement("li");
+    const remove = document.createElement("button");
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${folder}`);
+    remove.onclick = async () => { await api.remove_folder(folder); showFolders(); };
+    item.append(folder, remove);
+    return item;
+  }));
+}
+
+find("folders-button").onclick = find("choose-folders").onclick = () => { showFolders(); find("folders").showModal(); };
+find("add-folder").onclick = async () => showFolders((await api.add_folder()) || "");
+find("close-folders").onclick = () => find("folders").close();
+
+// ---------- Settings ----------
+
+// Greets the user by name. Both windows do this at the start and whenever the settings change.
+async function personalise() {
+  const { call_me, name, creature, internet } = await api.settings();
+  find("privacy").textContent = internet === "on" ? "Your chats and files stay on this Mac. Only search words go out." : "Everything you type stays on this Mac.";
+  find("hello").textContent = `Hey${call_me ? ` ${call_me}` : ""}! What are we doing today?`;
+  find("input").placeholder = `Message ${name}`;
+  find("name-tag").textContent = name;
+  document.body.dataset.creature = creature;
+}
+
+function choice(name, value, label, checked) {
+  const row = document.createElement("label");
+  const input = document.createElement("input");
+  Object.assign(input, { type: "radio", name, value, checked });
+  const text = document.createElement("span");
+  text.textContent = label;
+  row.append(input, text);
+  return row;
+}
+
+async function showSettings() {
+  const { theme, tone, tones, internet, ...chosen } = await api.settings();
+  find("internet").checked = internet === "on";
+  document.querySelector(`[name=theme][value=${theme}]`).checked = true;
+  find("tones").replaceChildren(find("tones").firstElementChild, ...Object.entries(tones).map(([id, label]) => choice("tone", id, label, id === tone)));
+  for (const name of ["call_me", "my_name", "extra"]) find("manner").elements[name].value = chosen[name];
+  await showCompanion();
+}
+
+async function showCompanion() {
+  const chosen = await api.companion();
+  find("companion-choices").hidden = !chosen;
+  find("companion-problem").textContent = chosen ? "" : "The character could not start. The chat is not affected.";
+  if (!chosen) return;
+  find("creatures").replaceChildren(...chosen.creatures.map(({ id, name, about, picture }) => {
+    const label = choice("creature", id, about, id === chosen.creature);
+    label.firstElementChild.autofocus = id === chosen.creature;
+    label.firstElementChild.onchange = () => api.change_companion("creature", id);
+    const image = document.createElement("img");
+    image.src = picture;
+    image.alt = "";
+    const title = document.createElement("strong");
+    title.textContent = name;
+    label.firstElementChild.after(image, title);
+    return label;
+  }));
+  find("companion-shown").checked = chosen.shown;
+  find("companion-on-top").checked = chosen.on_top;
+  const height = find("companion-height");
+  height.min = chosen.smallest;
+  height.max = chosen.largest;
+  height.value = chosen.height;
+  find("companion-sizes").replaceChildren(...Object.entries(chosen.sizes).map(([name, points]) => {
+    const button = document.createElement("button");
+    button.textContent = name;
+    button.onclick = async () => { await api.change_companion("height", points); height.value = points; };
+    return button;
+  }));
+}
+
+find("settings-button").onclick = async () => {
+  if (find("settings").open) return;
+  await showSettings();
+  find("settings").showModal();
+  find("settings").scrollTop = 0;
+};
+find("settings").onclose = async () => { // closing without choosing keeps the one on the desktop
+  const picked = document.querySelector("[name=creature]:checked");
+  if (picked) await api.change_companion("creature", picked.value);
+  api.change_manner(Object.fromEntries(new FormData(find("manner"))));
+};
+document.querySelectorAll("[name=theme]").forEach((input) => { input.onchange = () => api.change_theme(input.value); });
+find("internet").onchange = (event) => api.change_internet(event.target.checked);
+find("play").onclick = (event) => { if (event.target.value) api.play(event.target.value); };
+find("companion-shown").onchange = (event) => api.change_companion("shown", event.target.checked);
+find("companion-on-top").onchange = (event) => api.change_companion("on_top", event.target.checked);
+find("companion-height").oninput = (event) => api.change_companion("height", Number(event.target.value), false); // saved on release
+find("companion-height").onchange = (event) => api.change_companion("height", Number(event.target.value));
+find("manner").onsubmit = (event) => { event.preventDefault(); find("settings").close(); };
+find("close-settings").onclick = () => find("settings").close();
+
+// ---------- Activity ----------
+
+find("activity-button").onclick = async () => {
+  const rows = (await api.activity()).map(({ time, action, details, decision, result }) =>
+    stepRow({ title: `${time.slice(0, 16)}  ${action}`, result: [`Approval: ${decision}`, details, result].filter(Boolean).join("\n\n"), files: [] }));
+  find("activity-list").replaceChildren(...rows);
+  if (!rows.length) find("activity-list").textContent = "Nothing yet.";
+  find("activity").showModal();
+};
+find("close-activity").onclick = () => find("activity").close();
+
+// ---------- Buttons and keys ----------
+
+// Get the model ready as soon as a message is started. Python does nothing if it already is.
+function wake() {
+  api.wake(openChat);
+}
+
+// The bubble is as tall as the conversation, up to a limit.
+function fitBubble() {
+  const { paddingTop, paddingBottom } = getComputedStyle(find("scroll"));
+  const around = innerHeight - find("scroll").clientHeight + parseFloat(paddingTop) + parseFloat(paddingBottom);
+  api.fit_small(around + find("welcome").offsetHeight + find("messages").offsetHeight);
+}
+
+function resizeInput() {
+  const input = find("input");
+  input.style.height = "auto";
+  input.style.height = `${input.scrollHeight}px`;
+}
+
+find("composer").onsubmit = (event) => {
+  event.preventDefault();
+  if (live) api.stop();
+  else send(find("input").value);
+};
+find("input").oninput = (event) => {
+  resizeInput();
+  if (find("input").value.length < 2 || event.inputType === "insertFromPaste") wake();
+};
+find("input").onkeydown = (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (!live) send(find("input").value);
+  }
+};
+find("new-chat").onclick = find("small-new").onclick = () => showChat(null);
+find("open-full").onclick = () => api.open_full(openChat);
+find("close-small").onclick = () => api.close_small();
+find("search").oninput = showChats;
+find("messages").onclick = async (event) => {
+  const button = event.target.closest(".code button");
+  if (!button) return;
+  await navigator.clipboard.writeText(button.nextElementSibling.textContent);
+  button.textContent = "Copied";
+  setTimeout(() => { button.textContent = "Copy"; }, 1500);
+};
+document.querySelectorAll(".example").forEach((button) => {
+  button.onclick = () => send(button.textContent);
+});
+document.onkeydown = (event) => {
+  if (event.metaKey && event.key === "n") { event.preventDefault(); showChat(null); }
+  if (event.metaKey && event.key === "f") { event.preventDefault(); find("search").focus(); }
+  if (event.metaKey && event.key === "," && !small) { event.preventDefault(); find("settings-button").click(); }
+  if (event.key === "Escape" && live) api.stop();
+  else if (event.key === "Escape" && small) api.close_small();
+};
+if (small) window.onfocus = () => find("input").focus();
+
+window.addEventListener("pywebviewready", async () => {
+  api = window.pywebview.api;
+  modelStatus = await api.status();
+  drawStatus();
+  personalise();
+  showFolders();
+  showChat(null);
+  if (small) [find("welcome"), find("messages"), find("composer")].forEach((part) => new ResizeObserver(fitBubble).observe(part));
+});

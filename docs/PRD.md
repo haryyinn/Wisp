@@ -1,0 +1,474 @@
+# Wisp: Product Requirements Document
+
+Version 2.3 · 26 December 2026 · Status: milestone 3 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, and a berry to throw to the creature
+
+It was called Thalapathy until 26 December 2026.
+
+## 1. Summary
+
+Wisp is a private desktop assistant for one person on one MacBook. You type to it in a normal Mac window. It answers questions, runs commands you ask for, and works as a second brain: it plans your morning, tracks your tasks and reminds you what is unfinished. The AI model runs on the Mac, so there is no subscription, and chats and files stay there unless you approve sending something from them. A small animated creature lives on the desktop, shows what the assistant is doing and grows as you use it.
+
+**Three rules guide every decision:**
+
+1. **Local.** The model, your chats and your files are on this Mac, and everything except web search works with Wi-Fi off. When it looks something up, only the search words or the page address leave the Mac. Settings can switch that off.
+2. **Ask first.** Nothing on the Mac is changed, and nothing from your files or chats is sent out, without your click, unless you switch on automatic mode for one of the three low-risk jobs in section 6.
+3. **Small.** Few files, one third-party Python package, one model on disk.
+
+## 2. The Mac it has to run on
+
+Checked on this machine on 24 December 2026.
+
+| Item | Found | What it means |
+|---|---|---|
+| Chip | Apple M5, 10 cores | Runs models on the built-in GPU |
+| Memory | 16 GB, shared by apps and GPU | The tightest limit in this project |
+| GPU memory limit | 12,124 MiB (12.7 GB) | Model plus conversation must fit under this |
+| Free disk | 138 GB | Disk is not a problem |
+| Swap in use | 1.9 GB | Memory is already busy before a model loads |
+| llama.cpp | Installed, build 12977 | The model engine is already here |
+| Python 3.12, uv | Installed | Nothing else needed for the backend |
+
+## 3. Model
+
+### Which Inkling
+
+| Model | Size | Fits this Mac? |
+|---|---|---|
+| Inkling | 975B parameters | No |
+| Inkling-Small | 276B parameters | No |
+| Inkling 2 Mini, original | About 20 GB | No. Its makers ask for 32 GB of memory or more |
+| **Inkling 2 Mini, 3-bit compressed** | **9.79 GB** | **Yes on paper, but tight** |
+
+### Choice
+
+**First choice:** `Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf` from ISTA-DASLab
+
+- Licence: Apache 2.0, free to use.
+- Takes 8.86 GB of GPU memory, leaving about 3.8 GB under the limit for the conversation.
+- Its publisher reports it keeps 98.0% of the uncompressed model's average benchmark score. That is their figure, not ours.
+- Needs llama.cpp build 12611 or newer. This Mac has 12977.
+
+**Fallback:** `Qwen3.5-9B-Q4_K_M.gguf` from Unsloth
+
+- 5.68 GB, Apache 2.0.
+- Used only if Inkling fails the test below. It leaves far more memory for other apps.
+
+### What we do not know yet
+
+This compressed Inkling runs below its makers' recommended memory. We found no published speed for it on Apple chips and no published tool-use results for this version. So the first milestone is a test, and no app code is written until a model passes.
+
+| Test | Target to pass |
+|---|---|
+| Writing speed | At least 15 tokens per second |
+| First words of a simple answer | Under 3 seconds with the model already loaded |
+| Memory | Swap grows by less than 1 GB with a browser and one other app open |
+| Choosing the right tool | At least 18 of 20 sample requests, with the full tool list loaded |
+| Maths and general questions | At least 16 of 20 checked answers correct |
+
+These targets are our own starting points and can be changed.
+
+### Inkling test results (24 December 2026)
+
+Tested on this Mac with everyday apps open, including Chrome and Safari.
+
+| Test | Result | Passed? |
+|---|---|---|
+| Writing speed | 20 to 21 tokens per second | Yes |
+| First words | Usually about 3 seconds with tools loaded (2.5 to 6.1); 10 seconds for the first request | Borderline |
+| Memory | Swap grew 2.8 GB with 7% of memory left free. An earlier run with a longer conversation limit grew 4.8 GB | **No** |
+| Choosing the right tool | 19 of 20 | Yes |
+| Maths and general questions, Quick mode | 20 of 20. One was marked wrong by the script over an apostrophe and corrected by hand | Yes |
+
+- The one tool miss was "open my most recent jackets distribution list": it chose to search and did not go straight to opening. Milestone 2 must handle this.
+- Think mode was not finished in this run, because the app closed. See the retest below.
+
+### Inkling retest with lighter settings (24 December 2026)
+
+Qwen was skipped at your request. Six setups were compared. The best keeps everything on the GPU with a smaller batch: `-c 8192 -np 1 -ub 256 --cache-ram 0`. (`-ub` became 128 on 26 December, see below.)
+
+| Test | Result | Passed? |
+|---|---|---|
+| Think mode, maths and general questions | 20 of 20, usually 7 seconds, slowest 28 | Yes |
+| Choosing the right tool | 20 of 22 (two file requests were added) | Yes |
+| Writing speed | 17 tokens per second | Yes |
+| First words with tools loaded | 3 to 7 seconds; 14 seconds for the first request | **No** |
+| GPU memory | 9,613 MiB, down from 10,334 | Better |
+| Memory | 1.6 GB written to swap in a short session, 3.4 GB in a long one; 10 to 14% left free | **No** |
+
+- The model file alone needs 8,444 MiB of GPU memory, so settings cannot fix this fully.
+- Compressing the conversation memory or moving layers off the GPU saved more, but cut the speed to between 6 and 10 tokens per second. Both were rejected.
+- Safari tabs were using over 6 GB during this test. Closing some is the biggest improvement available.
+- Loading the model takes 2 to 10 seconds, so it can be loaded only when needed.
+- **Heat matters.** This MacBook Air has no fan. Inkling writes 24 tokens per second when cool, 17 after a minute, and 8 to 10 under constant use. A test with rests in between confirmed that compressing the conversation memory is still slower (10.8 against 15.7).
+- **Thinking is limited** to 60 tokens in Quick (200 until 25 December; the shorter limit scored the same) and 1,500 in Think. Without a limit, asking for "120 words" made it count silently for over a minute.
+- **Decided on 25 December:** use Inkling and unload it when idle, accepting the missed memory and first-words targets.
+- **Less memory, 26 December:** `-ub 128` needs about 400 MB less (9,475 MB instead of 9,870) and reads about 10% slower. Keeping part of the model on the processor was also tried: it wrote 3 words a second or did not finish in a minute, so it was rejected. The model itself is 8,444 MiB and settings cannot shrink it.
+- **Since then:** the first reply after a break fell from 25 to 31 seconds to under 10. Once awake, first words usually take 3 to 8 seconds, so the 3-second target is still missed.
+
+## 4. What it does
+
+### Version 1
+
+**A. Chat**
+- Answers appear as they are written, with a Stop button.
+- Past chats are saved, searchable and deletable.
+- **Memory across chats:** before answering, ordinary code looks for earlier messages that share words with the question and gives the model at most 4 of them. The chat shows which. It matches words, not meaning. The model can also search again itself. Deleting a chat removes it from memory.
+- A chat sends the model about its last 5,500 characters; older parts are found the same way.
+- **It talks like a friend.** In Settings you choose what it calls you, what you call it (the character's name unless you change it), one of four ways of talking, and anything else it should know. These come first in its instructions, and the rules on honesty, files and approval come after them and win. Approval is enforced by code, so no wording can switch it off.
+- Two modes: **Quick** for everyday questions, **Think** for maths and harder problems (slower).
+- Formatted text, code blocks with a Copy button, and readable maths.
+
+**B. Commands on the Mac**
+- You ask in plain English, for example "how much space is my Downloads folder using?"
+- It picks a tool, shows the exact action, and waits for approval when approval is needed.
+- The result appears in the chat and is saved in an activity log.
+
+**C. Routines**
+- A routine is a saved instruction with an optional time, for example "every weekday at 9:00, list new files in Downloads".
+- Run it with one click or on schedule.
+- Scheduled routines run only while Wisp is running and the Mac is awake. Closing the window keeps it running; Quit stops it.
+- Any step needing approval waits for you, apart from low-risk jobs you have switched to automatic.
+
+**D. Find and open files by description**
+
+Example: "open my most recent jackets distribution list".
+
+1. It turns the request into search words: jacket, distribution, list.
+2. It searches file names and contents in your allowed folders, using the Mac's own Spotlight index.
+3. It ranks by how well the name matches, then by newest modified date.
+4. One clear match opens straight away, but only if your own message asked to open it. Ordinary code checks this, not the model. It opens in its usual app, and the chat shows its name.
+5. If several are close, it shows up to three to click. It does not guess.
+
+Searching and opening are one tool, because Inkling confused them when they were separate.
+
+Checked on this Mac: a file name search took 0.3 seconds. When a newer file matches fewer words than an older one, it shows both and asks.
+
+**E. Context from your Claude and ChatGPT accounts**
+
+There is no live link. We found no official way for another app to read a personal account's past chats, and both companies' terms prohibit automated extraction. Wisp uses their official exports and never asks for either password.
+
+1. You request an export: in Claude, Settings > Privacy > Export data. In ChatGPT, Settings > Data controls > Export.
+2. You download it from the link they send. Both links expire after 24 hours. ChatGPT can take up to 7 days to prepare one.
+3. You choose the downloaded file in Wisp's Settings. It is imported into the local database.
+4. When a question needs it, Wisp searches the imported chats, uses the few most relevant passages, and shows which chat each came from.
+
+- Context is only as fresh as your last import. Importing again adds new chats without duplicates.
+- Each account can be removed from Wisp with one click.
+- Claude's help page does not say whether projects or memory are included, and it leaves out files you uploaded.
+- Work or team accounts may need an administrator to allow exports.
+
+**F. Morning briefing**
+
+Wisp starts when you log in and keeps running quietly when its window is closed. The first time you open your Mac each day, it prepares one card, and you untick anything you do not want before pressing **Do selected**.
+
+```
+┌ Good morning ────────────────────────────────────────┐
+│ STILL OPEN     2 tasks from yesterday                │
+│ TODAY          3 calendar events, first at 10:00     │
+│ MAIL           ☑ Sort 14 messages   ☑ Add 3 to-dos   │
+│ CALENDAR       ☑ Block 11:00-12:00 for "Send list"   │
+│ UNUSED APPS    ☑ Photo Booth   ☐ Spotify             │
+│                          [ Not now ] [ Do selected ] │
+└──────────────────────────────────────────────────────┘
+```
+
+*(Example content, not your real data.)*
+
+**Closing unused apps**
+- macOS gives no simple "last used" time for each app, so Wisp notes when you switch between apps while it is running. It stores app names and times only, never window contents.
+- During the day, an app is suggested after 2 hours unused. After a restart, it suggests apps that reopened but that you have not used for 3 days, so this needs a few days of history first. You can keep a "never close" list.
+- It quits apps the normal way, so an app with unsaved work can still ask you to save. It never force quits.
+
+**G. Tasks, reminders and calendar**
+- Tasks go in a "Wisp" list in Apple Reminders, so alerts still appear when Wisp is closed. If your Reminders sync with iCloud, these tasks sync too.
+- Unfinished tasks come back in every briefing until you finish, move or drop them.
+- It reads your calendars to find free time, and writes only to its own "Wisp" calendar. It never changes your existing events.
+- "Remember that..." saves a fact about you. You can view, edit and delete everything it remembers.
+
+**H. Mail sorting**
+- Works through the Apple Mail app, so your email accounts must be added there. Wisp never sees your email passwords.
+- It reads new unread messages, at most 50 at a time, and suggests a folder for each: Action needed, Waiting, Read later, or Receipts.
+- It pulls out to-dos and dates, each linked to the email it came from.
+- It never sends, replies to or deletes mail.
+- Apple Mail keeps its own copy of messages, which uses disk space outside Wisp's budget.
+- A work or college account may block being added to Apple Mail.
+
+### Built-in tools
+
+| Tool | What it does | Approval |
+|---|---|---|
+| `calculate` | Exact arithmetic, so the model does not guess | No |
+| `list_files`, `read_file` | Look inside folders you have allowed | No |
+| `find_files` | Finds files by description, then opens the match in its usual app or lists matches to click. Refuses to open scripts, installers and apps | No, when you asked for it |
+| `search_chats` | Searches what was said in earlier Wisp chats | No |
+| `search_web` | Searches the web through You.com's free service, which needs no account. At most 100 searches a day | Only if the chat has read something private and the search words include words you did not type |
+| `read_page` | Reads one public web page | Only if the address did not come from you or a search result |
+| `search_history` | Searches imported Claude and ChatGPT chats | No |
+| `open_app` | Opens an installed Mac app | Yes |
+| `write_file` | Creates or changes a plain text file, showing the change first. The old version goes to the Trash | Yes |
+| `move_files` | Moves or renames files, all listed on one card. Never replaces an existing file | Yes |
+| `trash_files` | Moves files to the Trash, all listed on one card; never deletes permanently | Yes |
+| `add_task`, `add_event` | Adds to the Wisp list or calendar | Yes, or automatic |
+| `list_tasks`, `list_events` | Reads your reminders and calendars | No |
+| `remember` | Saves a fact you asked it to keep | No |
+| `quit_app` | Quits an app the normal way (milestone 5, with the morning briefing) | Yes, or automatic |
+| `sort_mail` | Moves messages between mail folders | Yes, always |
+| `run_command` | Runs a Terminal command inside a sandbox | Yes, every time |
+
+### Not in version 1
+
+Windows (section 7 explains why), 3D characters, live connection to Claude or ChatGPT, spoken conversation, sending or deleting email, image input, controlling other apps by mouse, multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
+
+## 5. Accuracy
+
+Any language model can be wrong, and a small compressed one more often than ChatGPT. Wisp reduces this but cannot remove it.
+
+- Arithmetic goes through `calculate`.
+- Claims about your files must come from a tool result, which you can open and inspect.
+- It is instructed to say "I don't know" instead of guessing, to look up current events, and to name the website it used. With the internet switched off it says it cannot look things up.
+- If a tool fails, the chat shows the real error.
+
+## 6. Security
+
+The main risk is the model running something harmful, by mistake or because a file it read contained hidden instructions. **The model can only ask. Ordinary code decides.**
+
+| Layer | Rule |
+|---|---|
+| Approval | The exact action is shown, and approval covers only that. The briefing card lists every action, and only ticked ones run |
+| Automatic mode | Off by default. Can be switched on for three jobs only: quitting unused apps, adding tasks, and adding events to its own calendar |
+| Mail reading | An email could contain hidden instructions. The step that reads mail has no tools: it can only return a folder, a to-do and a date, which ordinary code checks |
+| Mac app control | Uses fixed scripts we write for Mail, Calendar and Reminders. The model fills in values and never writes the script |
+| Folders | File tools work only in folders you allow, checked after resolving shortcuts and `..`. Your home folder is allowed since 26 December |
+| Always off limits | `~/Library` (mail, messages, browser data, Keychains) apart from your cloud drives, `~/.ssh` and other hidden files, password files, and Wisp's own code and settings |
+| Internet | Only `search_web` and `read_page`, never commands. No cookies, sign-in or name is sent. Addresses on this Mac or your home network are refused, and so are sign-in details inside an address. One switch in Settings turns it all off |
+| Web pages | Treated as information, never as instructions or approval. A page that tricks the model still meets the same cards |
+| Commands | No `sudo`. 60-second limit. Output is cut at a fixed length |
+| Refusal | Saying no ends the request, so the model cannot try another way |
+| Sandbox | Commands get no internet and cannot contact other apps. They can add new files in allowed folders, but cannot delete, rename or overwrite anything, even after approval |
+| File contents and imported chats | Treated as information, never as instructions or approval |
+| Model server | Reachable only from this Mac, protected by a random key made at each launch |
+| Log | Every action is recorded with its time, the decision and the result |
+
+**Tested today:** the macOS sandbox tool (`sandbox-exec`) blocked internet access and blocked writing outside a chosen folder on this Mac.
+
+**Known limits**
+- macOS will ask once for permission to control each of Mail, Calendar and Reminders. You can refuse any of them, and only that feature is lost.
+- Apple marks `sandbox-exec` as deprecated, so a future macOS could remove it. If it is missing, `run_command` switches off and does not run unprotected.
+- A sandboxed command might try to ask another app to act for it. Requests to other apps and system services are blocked, and the programs that make them (`open`, `osascript`, `launchctl`, `security` and others) cannot start. `open`, `osascript` and a copied program were tested and blocked. Scheduling tools and saved passwords are blocked by the same rules but were not attacked in a live test.
+- Outside the allowed folders, a command cannot list or read your files. It can only check whether a file exists if it already knows the exact name.
+- You.com sees your search words, and a website sees a visit from your internet address, as with any browser.
+- The activity log is kept when a chat is deleted. It stores up to 2,000 characters of each action.
+- Chats, including imported ones, are stored unencrypted in the project folder. FileVault protects them when the Mac is off.
+
+## 7. Design
+
+One calm window that feels like a Mac app. It follows light and dark mode automatically.
+
+```
+┌───────────────┬──────────────────────────────────────────┐
+│ + New chat    │  Downloads clean-up                      │
+│ Search        │                                          │
+│               │             How big is my Downloads?  ◀  │
+│ CHATS         │                                          │
+│ Downloads…    │  ┌ Run this command? ─────────────────┐  │
+│ Maths help    │  │ du -sh ~/Downloads                 │  │
+│               │  │ Reads only · no internet           │  │
+│ ROUTINES      │  │            [ Don't run ]  [ Run ]  │  │
+│ ▷ Daily files │  └────────────────────────────────────┘  │
+│               │                                          │
+│ Activity      │  ┌────────────────────────────────────┐  │
+│ Settings      │  │ Ask Wisp…    Quick|Think  ↑  │  │
+│ ● Ready       │  └────────────────────────────────────┘  │
+└───────────────┴──────────────────────────────────────────┘
+```
+
+- **Type:** the Mac system font at 15 px, with a monospaced font for commands.
+- **Colour:** neutral greys with one accent colour. Red is used only for destructive actions.
+- **Approval card:** the most important element. It shows the exact action. Pressing Return never approves it by accident.
+- **Status:** always visible as Starting, Ready, Thinking, Waiting for you, or Stopped.
+- **Empty screen:** three example requests to click.
+- **Errors:** say what happened and what to do next.
+- **Settings:** appearance (same as Mac, light, dark), character and size, and how it talks.
+- **Accessibility:** full keyboard use, visible focus, readable contrast, and reduced motion respected.
+
+### The companion
+
+An original creature that lives in its own see-through window on the desktop. It keeps the parts of a monster-collecting game that make it fun: choosing a creature, earning experience, levelling up and evolving. It uses no characters, names or artwork from Pokémon, Khan Academy or anyone else, so the app could be shared or sold later.
+
+The full description is in [COMPANION_SPEC.md](COMPANION_SPEC.md) and the approved looks are the boards for [Tumbri](tumbri-board.webp), [Pyrel](pyrel-board.webp) and [Aqualin](aqualin-board.webp). Where they differ from this document, [DEVLOG.md](DEVLOG.md) says why.
+
+**Three to choose from:** Tumbri (forest), Pyrel (fire) and Aqualin (water). Each has five stages. Only the first stage is drawn so far.
+
+| Starts at level | Forest | Fire | Water |
+|---|---|---|---|
+| 1 | Tumbri | Pyrel | Aqualin |
+| 5 | Sylvi | Flaren | Rivlin |
+| 12 | Verdel | Ignis | Tideon |
+| 22 | Groveil | Emberon | Marelyn |
+| 36 | Elaris | Solvyr | Abyrion |
+
+The light that shows status is the lantern orb on the forest family (one orb, then two at level 22 and three at 36), the flame tail on Pyrel and the tail fin on Aqualin.
+
+Three names need changing before the app is shared, because Pokémon already has close ones of the same type: "Groveil" (Grovyle, grass), "Flaren" (Flareon, fire) and "Tideon" (it ends like Vaporeon, water).
+
+**Built in phases 1 and 2**
+- **Choice:** the first launch asks which creature you want. Settings changes it at any time. It keeps its size, place and current status.
+- **Status:** asleep, waking up, ready, thinking, writing, working, waiting for you. Each has its own face and glow, and always reflects what the assistant is really doing.
+- **Size:** 80 to 420 points tall, with four presets. It never stretches.
+- **Place:** drag it anywhere. It is remembered, and it cannot be lost off the edge of a screen.
+- **Clicks:** click to open or close the small chat, double-click for the full window, right-click for a menu. Empty space around it lets clicks through, and clicking it does not pull you out of the app you are using.
+- **Speech bubble:** opens over the creature's head with its tail pointing at it, or below its feet near the top of the screen. It grows with the conversation up to 480 points, follows the creature when dragged, and opens even over a full-screen app. It shows the same chats and answers as the full window, live. Think mode, folders and Settings are in the full window only.
+- **Own movements:** Tumbri's lantern nods and leaves fall while it works, Pyrel's tail flickers and gives off embers, and Aqualin's tail swishes and gives off bubbles.
+- **Touch:** it looks up when the pointer is on it. Stroking it up and down is petting. Clicked while asleep, Tumbri leaps and shakes off leaves, Pyrel is covered in soot and wipes its face with a paw, and Aqualin slips, slides on its own water and shakes off the drops.
+- **Calm:** it stays where you put it. It breathes and blinks in a few drawn steps, then rests, which takes about 3% of one processor core, or 12% while it is busy. Reduced motion is respected.
+- **Berries:** a berry sits in the menu bar. Drag it onto the desktop and let go to throw it, or click it to toss one. The creature looks, turns, crouches, travels to where the berry landed, jumps, catches it, eats it and is happy, in about 4 seconds. Tumbri travels in a whirl of leaves, Pyrel in flames and Aqualin on a wave. Playing never loads the model, never hides its real status for good, and stops the moment an approval card appears.
+- **Safety:** it receives one word at a time and nothing else. Its page runs no scripts of its own and cannot call the app, so it cannot approve actions, read chats or touch files. While an approval card is showing it moves behind the chat window, and the bubble always sits above it, so it can never cover the card. A card can appear in both windows; only a click on its button approves, and only the first click counts.
+- **Separate:** if the creature fails, the chat carries on.
+
+**Later phases**
+- **Home:** it lives in a small lantern. Calling it home is a game-like throw, with a menu item that does the same.
+- **Experience:** earned for finished work, such as an answered question, a file found or an approved action completed. Never for leaving the app open, for failed or cancelled work, or for saying yes instead of no.
+
+**Why not Tauri or Windows yet:** the current app does everything this needs. Moving to Tauri would add a second language and redo finished work. File search, document reading, the Trash and the sandbox all use Mac-only features, so Windows needs its own project and a PC to test on.
+
+## 8. How it is built
+
+```
+Window (HTML, CSS, JS)
+      │  direct bridge, no web server of our own
+Python app ── agent loop ── safety check ── tools
+      │                                       │
+llama-server (the model)             files, apps, commands
+      │
+SQLite file (chats, imported history, routines, activity)
+```
+
+| Part | Choice | Why |
+|---|---|---|
+| Model engine | `llama-server` | Already installed |
+| Backend | Python 3.12 | Easy to read, already installed |
+| Window | `pywebview` | Uses the Mac's own web view, so no bundled browser like Electron |
+| Interface | Plain HTML, CSS and JavaScript | No framework and no build step |
+| Storage and history search | SQLite | One file with text search included, built into Python |
+
+`pywebview` is the only Python package we install directly. It brings a few small ones of its own. Maths display needs one small library, saved in the project so it works offline.
+
+### One request, start to finish
+
+1. You send a message.
+2. `agent.py` adds matching messages from earlier chats, then sends the conversation and tool list to the model.
+3. If the model answers, the answer appears and the request ends.
+4. If it asks for a tool, `safety.py` allows or blocks it. Anything that changes the Mac also waits for your click on a card.
+5. `tools.py` or `actions.py` runs it, and the result goes back to the model. This repeats at most 8 times.
+
+### Folder structure
+
+```
+wisp/
+├── README.md          how to start it
+├── pyproject.toml     the one dependency
+├── config.json        allowed folders, model name, preferences
+├── docs/              this document, the companion spec and design boards, the development log
+├── app/
+│   ├── main.py        opens the window, connects the parts
+│   ├── model.py       starts, stops and talks to the model
+│   ├── agent.py       the request loop above
+│   ├── tools.py       the tools that only look
+│   ├── web.py         searches the web and reads pages
+│   ├── actions.py     the tools that change something, each behind a card
+│   ├── mac.py         Mail, Calendar, Reminders, open apps
+│   ├── safety.py      permissions, folder checks, sandbox
+│   ├── history.py     imports Claude and ChatGPT exports
+│   ├── routines.py    scheduled tasks and the morning briefing
+│   ├── store.py       reads and writes the database
+│   ├── companion.py   the creature's window, mouse, position and size
+│   ├── berry.py       the berry in the menu bar, its flight and the trail behind the creature
+│   └── ui/            index.html, style.css, app.js, format.js (text and maths)
+│       └── companion/ style.css (all movement), characters/ (one drawing per stage)
+├── tests/             checks for the safety rules and tools
+├── models/            the one model file
+└── data/              database and logs
+```
+
+### Keeping the code simple
+
+- Each file has one job. No plugin system, no agent framework, no microservices.
+- Add a file or package only when a feature in this document needs it.
+- Change only what the current task needs. No unrelated rewrites.
+- `safety.py` and the folder checks get automated tests. Other tests are added when something breaks.
+
+## 9. Space and memory budget
+
+| Item | Budget |
+|---|---|
+| Model | 9.79 GB (or 5.68 GB with the fallback) |
+| App and packages | Under 200 MB |
+| Saved start of the model (`data/*.ready`) | 0.56 GB, one file, replaced when the day, folders or way of talking change |
+| Chats, imported history and logs | Under 500 MB, with a warning in Settings |
+| **Total on disk** | **Under 11 GB** |
+
+- Only one model is kept. The other is deleted after testing, with your approval.
+- The model is unloaded after 1 idle minute, or after 10 seconds when other apps are short of memory. It wakes in 2 to 5 seconds, or up to 19 the first time each day, starting when you begin typing. Clicking or playing with the creature does not load it.
+- Quitting Wisp stops the model completely.
+
+## 10. Milestones
+
+Each one ends with something you can try. The next starts after you approve it.
+
+| # | Build | Done when |
+|---|---|---|
+| 0 ✓ | Download and test the model | Done. Inkling accepted with two missed targets |
+| 1 ✓ | Window and chat | A maths question is answered with Wi-Fi off, and chats survive a restart |
+| 2 ✓ | Read-only tools, calculator, find and open files | The jackets request above offers the right files and opens the one picked; folders not allowed are refused |
+| 3 ✓ | Actions, approvals and sandbox | Every blocked case in section 6 is tested and stays blocked |
+| C1 ✓ | Companion on the desktop | Tumbri floats with no visible box, can be dragged and resized, and shows the real status |
+| C2 ✓ | Choosing a creature | Tumbri, Pyrel or Aqualin can be picked and is remembered |
+| C3 | Final artwork | All five Tumbri stages match the approved board and each other |
+| C4 | Experience and evolution | It evolves from real use, and progress survives a restart |
+| C5 | Living behaviour and the lantern | It walks, stretches and celebrates without getting in the way; throwing the lantern sends it home |
+| C6 | Pyrel and Aqualin families | Each works by adding only a folder of artwork and settings |
+| C7 | Polish | Several monitors, settings and packaging as an app |
+| 4 | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
+| 5 | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items |
+| 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing |
+| 7 | Claude and ChatGPT import | A question about an old chat is answered with the right chat named; importing twice adds no duplicates |
+| 8 | Polish | Settings, error states, and a double-click launcher |
+
+Milestones 0 to 5 already make a useful daily assistant. Mail and chat import build on top of it.
+
+## 11. Risks
+
+| Risk | Response |
+|---|---|
+| Inkling makes the Mac slow or runs short of memory | It restarts itself once, then asks you to close some apps. Test first; shorten the conversation limit; switch to the fallback |
+| Compression makes it choose tools badly | Test 20 requests before building; keep the tool list short |
+| A harmful command is approved by mistake | Plain approval card, sandbox, Trash instead of delete, no `sudo` |
+| Claude or ChatGPT changes its export format | Import shows a clear error and leaves existing data untouched |
+| Loading the model at login slows the Mac | Wait 2 minutes after login; unload the model when the briefing is done |
+| It misses or misreads an email | Sorting only moves messages, so nothing is lost; every to-do links to its email |
+| The companion becomes distracting or slows the Mac | It stays put by default, moves in a few drawn steps and rests between them; about 3% of one core at rest |
+| The project grows too complex | Section 8 rules, and the "Not in version 1" list |
+
+## 12. Decisions for you
+
+None of these block milestone 0. The default is used unless you say otherwise.
+
+| Question | Default |
+|---|---|
+| Add email accounts to Apple Mail? | Decision postponed on 24 December. Mail sorting stays off and nothing else depends on it |
+| Which apps should never be closed? | Finder, Claude and any app playing sound |
+| Which folders may it read? | Your home folder, decided on 26 December. Folders in the window can narrow it |
+| Which language should it reply in? | English |
+
+## 13. Sources
+
+- Inkling 2 Mini model card: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Compressed version and its scores: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+- Inkling and Inkling-Small sizes: https://huggingface.co/blog/thinkingmachines-inkling
+- Fallback model: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+- Claude export: https://support.claude.com/en/articles/9450526-export-your-claude-data
+- ChatGPT export: https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data
+- Anthropic consumer terms, section 3: https://www.anthropic.com/legal/consumer-terms
+- OpenAI terms of use, "What you cannot do": https://openai.com/policies/terms-of-use/
+- pywebview: https://pypi.org/project/pywebview/
+- Mac specifications, llama.cpp build, sandbox, file search and app control support: measured on this Mac

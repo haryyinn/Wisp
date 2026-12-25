@@ -1,0 +1,181 @@
+/* How every creature moves. Artwork files use viewBox "0 -60 960 1020" and share these part names: creature, tail, head, near-ear, far-ear, glow and dim (the light that shows status),
+   eyes-open, eyes-closed, eyes-happy, brows, mouth-smile, mouth-small, mouth-calm, snore, scare and puff (seen only when it is startled), far-legs and near-legs,
+   and for berries: treat (the berry it holds), front-leg (the leg it lifts), paw (the same leg, lifted) and whirl (the leaves, flames or water it travels in).
+   spark holds the small leaves, embers or bubbles it gives off, and data-type on the drawing says which kind it is: grass, fire or water.
+   companion.py loads this file. On <body> it sets data-status to what the assistant is really doing, data-act to a short reaction, and noticed while the pointer is over it. */
+
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; user-select: none; }
+.left svg, .left .snore { scale: -1 1; transform-box: fill-box; transform-origin: center; } /* it turns to face a berry on its left */
+svg { display: block; width: 100%; height: 100%; }
+.hearts { position: absolute; inset: 0; fill: #f0526a; stroke: #fff; stroke-width: 7; }
+.hearts path { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+/* One look per status. Anything not mentioned keeps the ready look. */
+.eyes-open, .eyes-closed, .eyes-happy, .brows, .mouth-smile, .mouth-small, .mouth-calm, .snore, .glow, .dim { transition: opacity 0.25s; }
+.head, .near-ear, .far-ear, .eyes-open { transition: rotate 0.6s ease, translate 0.6s ease, opacity 0.25s; }
+.eyes-closed, .eyes-happy, .brows, .mouth-small, .mouth-calm, .snore, .scare, .puff, .dim, .treat, .paw, .whirl { opacity: 0; }
+.creature { transition: translate 0.4s ease; } .near-legs, .far-legs { transform-box: fill-box; transform-origin: bottom; transition: scale 0.4s ease, translate 0.4s ease; }
+.treat, .whirl { transform-box: fill-box; transform-origin: center; }
+.glow { opacity: 0.7; }
+
+[data-status="asleep"] :is(.eyes-open, .mouth-smile), [data-status="starting"] .mouth-smile,
+[data-status="thinking"] .mouth-smile, [data-status="writing"] .mouth-smile,
+[data-status="working"] .mouth-smile, [data-status="waiting"] .mouth-smile { opacity: 0; }
+
+[data-status="asleep"] :is(.eyes-closed, .mouth-calm), [data-status="starting"] .mouth-calm,
+[data-status="thinking"] .mouth-small, [data-status="writing"] .mouth-calm,
+[data-status="working"] :is(.brows, .mouth-calm), [data-status="waiting"] .mouth-small { opacity: 1; }
+
+[data-status="asleep"] { .creature { translate: 0 92px; } :is(.near-legs, .far-legs) { scale: 1 0.5; translate: 0 -92px; } } /* it lies down with its legs tucked in */
+[data-status="asleep"] { .glow { opacity: 0.12; } .dim { opacity: 0.45; } .head { rotate: 5deg; translate: -6px 14px; } .near-ear { rotate: -14deg; } .far-ear { rotate: 12deg; } }
+[data-status="thinking"] { .eyes-open { translate: 9px -9px; } .head { rotate: -5deg; } }
+[data-status="writing"] { .eyes-open { translate: 5px 9px; } .head { rotate: 3deg; } }
+[data-status="working"] { .glow { opacity: 1; } .head { rotate: 2deg; } .near-ear { rotate: 6deg; } }
+[data-status="waiting"] { .head { rotate: -7deg; } .near-ear { rotate: 5deg; } }
+
+/* Small idle movements. They move in a few drawn steps, at the same moments, then rest.
+   Measured on this Mac: smooth movement took about 18% of one processor core, this takes about 3%. */
+.creature { animation: breathe 5s steps(3) infinite; }
+.tail { animation: sway 5s steps(3) infinite; }
+[data-type="grass"] { --give-off: drift; .stalk { animation: nod 5s steps(3) infinite; } }
+[data-type="fire"] { --give-off: ember; .tail { animation-name: flicker; } }
+[data-type="water"] { --give-off: bubble; .tail { animation-name: swish; } }
+.eyes-open { animation: blink 5s steps(1) infinite; }
+[data-status="asleep"] { .creature { animation-duration: 7s; } :is(.tail, .stalk, .eyes-open) { animation: none; } .snore { animation: snore 7s steps(3) infinite; } }
+
+/* The lantern: brightens while waking, pulses while busy, never flashes */
+[data-status="starting"] { .glow { animation: brighten 6s steps(12) both; } .dim { animation: undim 6s steps(12) both; } .eyes-open { animation: wake 6s steps(1) both; } }
+[data-status="thinking"] .glow { animation: pulse 2.5s steps(6) infinite; }
+[data-status="writing"] .glow { animation: pulse 1.8s steps(6) infinite; --low: 0.6; }
+[data-status="waiting"] .glow { animation: pulse 5s steps(6) infinite; }
+
+/* Leaves fall, embers rise or bubbles float up while it is busy, and burst out when it hops */
+.spark { opacity: 1; }
+.spark g > * { opacity: 0; transform-box: fill-box; transform-origin: center; }
+:is([data-status="thinking"], [data-status="writing"], [data-status="working"]) .spark g > * { animation: var(--give-off) 4s steps(8) calc(var(--n) * -1s) infinite; }
+[data-act="hop"] .spark g > * { animation: var(--give-off) 0.9s ease-out; }
+
+/* The pointer is over it: it perks up, or its ears twitch in its sleep */
+.noticed:not([data-status="asleep"]) { .near-ear { rotate: 9deg; } .far-ear { rotate: -7deg; } .head { rotate: -4deg; translate: 0 -8px; } .eyes-open { translate: 4px -4px; } .glow { opacity: 1; } }
+.noticed[data-status="asleep"] { .near-ear { rotate: -4deg; } .far-ear { rotate: 4deg; } }
+
+/* A click gets a happy little hop */
+[data-act="hop"] { .creature { animation: hop 0.8s ease-out; } .eyes-open, .mouth-calm, .mouth-small, .eyes-closed { animation: hidden 0.9s; } .eyes-happy, .mouth-smile { animation: shown 0.9s; } .shadow { animation: shadow 0.8s ease-out; } }
+
+/* Petting: happy face, leaning into the hand, wagging, hearts. It smiles in its sleep without waking */
+[data-act="petted"] {
+  .eyes-open, .eyes-closed, .mouth-small, .mouth-calm, .brows, .snore { opacity: 0; animation: none; }
+  .eyes-happy, .mouth-smile { opacity: 1; }
+  .head { animation: nuzzle 0.7s ease-in-out infinite; }
+  .tail { animation: wag 0.35s ease-in-out infinite alternate; }
+  .hearts path { animation: float 1.4s ease-out infinite; }
+  .hearts path + path { animation-delay: 0.6s; }
+}
+[data-act="petted"][data-status="asleep"] { .eyes-happy, .mouth-smile { opacity: 0; } .eyes-closed, .mouth-calm { opacity: 1; } .head { animation-duration: 1.4s; } .tail { animation-duration: 0.9s; } }
+
+/* Clicked while asleep: up on its feet with wide eyes and an open mouth, then each creature's own fright, and back to normal */
+[data-act="startled"] {
+  .eyes-closed, .eyes-happy, .mouth-calm, .brows, .snore { opacity: 0; animation: none; }
+  .eyes-open { opacity: 1; animation: stare 2.8s; }
+  .mouth-small { opacity: 1; scale: 2.2; animation: gasp 2.8s; transform-box: fill-box; transform-origin: center; } .mouth-smile { opacity: 0; animation: grin 2.8s; }
+  .creature { translate: 0 0; transition-duration: 0.12s; }
+  .near-legs, .far-legs { scale: 1; translate: 0 0; transition-duration: 0.12s; }
+  .dim { opacity: 0; animation: none; } .glow { opacity: 1; animation: none; }
+  .scare { animation: scare 2.8s; } .puff { animation: puff 2.8s; }
+  /* jumps, scatters leaves, lands and shakes the last ones off */
+  [data-type="grass"] { .creature { animation: leap 2.8s; } .shadow { animation: far-shadow 2.8s; } .near-ear { animation: perk 2.8s; } .far-ear { animation: perk 2.8s reverse; } .spark g > * { animation: scatter 2.6s 0.25s both; } }
+  /* flares up, is covered in soot, sways, wipes its face with a paw and shakes the rest off */
+  [data-type="fire"] { .creature { animation: scorch 2.8s; } .creature :is(path, ellipse):not(.eyes-open *, .mouth-small *) { animation: soot 2.8s; --soot: #4a3734; } .creature [fill="#fbe0b8"] { --soot: #8a736a !important; } .tail { animation: flare 2.8s; } .near-ear { animation: droop 2.8s; } .whirl { animation: burst 2.8s; }
+    .front-leg { animation: lifted 2.8s; } .paw { animation: wipe 2.8s; } }
+  /* loses its balance, slides on its own water, gets up and shakes off the drops */
+  [data-type="water"] { .creature { animation: slip 2.8s; } .tail { animation: wag 0.2s 5 alternate; } .shadow { opacity: 0; } .whirl { animation: puddle 2.8s; } .spark g > * { animation: scatter 1.1s 1.75s both; } }
+}
+
+/* A berry: it looks, gets ready, travels in leaves, flames or water, jumps, catches and eats it */
+:is([data-act="notice"], [data-act="crouch"], [data-act="dash"], [data-act="catch"], [data-act="enjoy"]) {
+  .eyes-closed, .mouth-calm, .mouth-small, .brows, .snore, .dim { opacity: 0; animation: none; }
+  .eyes-open, .mouth-smile, .glow { opacity: 1; animation: none; }
+  .near-legs, .far-legs { scale: 1; translate: 0 0; transition-duration: 0.12s; }
+  .creature { translate: 0 0; }
+  .near-ear { rotate: 11deg; } .far-ear { rotate: -8deg; }
+}
+[data-act="notice"] { .head { rotate: -9deg; translate: 0 -12px; } .eyes-open { translate: 6px -6px; scale: 1.1; } .tail { animation: wag 0.3s ease-in-out infinite alternate; } }
+[data-act="crouch"] { .creature { animation: crouch 0.4s ease-out both; } .head { rotate: 5deg; translate: 8px 12px; } .whirl { animation: gather 0.4s ease-in both; } .spark g > * { animation: var(--give-off) 0.6s ease-out calc(var(--n) * -0.1s) infinite; } }
+[data-act="dash"] { .whirl { opacity: 1; } .shadow { opacity: 0; } .spark g > * { animation: var(--give-off) 0.4s linear calc(var(--n) * -0.08s) infinite; } }
+[data-act="dash"] [data-type="grass"] { .creature { animation: twirl 0.2s ease-in both; } .whirl ellipse { animation: whirl 0.4s linear infinite; } }
+[data-act="dash"] [data-type="fire"] { .creature { animation: ignite 0.16s ease-in both; } .whirl { animation: blaze 0.12s linear infinite alternate; } }
+[data-act="dash"] [data-type="water"] { .creature { rotate: 7deg; translate: -45px -26px; scale: 0.96 0.9; } .tail { animation: wag 0.15s infinite alternate; } .whirl { animation: surge 0.22s ease-in-out infinite alternate; } }
+[data-act="catch"] { .creature { animation: pounce 0.55s ease-out; } .shadow { animation: shadow 0.55s ease-out; } .whirl { animation: settle 0.3s ease-out; } .treat { animation: caught 0.55s both; } .spark g > * { animation: var(--give-off) 0.55s ease-out; } }
+[data-act="catch"] :is([data-type="grass"], [data-type="fire"]) .creature { animation-name: appear, pounce; animation-duration: 0.12s, 0.55s; }
+[data-act="enjoy"] {
+  .eyes-open { opacity: 0; } .eyes-happy { opacity: 1; }
+  .treat { animation: eaten 1.9s both; } .paw { animation: held 1.9s; } .front-leg { animation: lifted-to-eat 1.9s; }
+  .head { animation: munch 0.3s ease-in-out 5 alternate; }
+  .hearts path { animation: float 1.2s ease-out 0.5s infinite both; } .hearts path + path { animation-delay: 0.9s; }
+  .spark g > * { animation: var(--give-off) 1.9s ease-out calc(var(--n) * 0.1s) both; }
+  /* Tumbri bounces and its lantern swells, Pyrel's flame flares up while it hops on the spot, Aqualin rocks from side to side */
+  [data-type="grass"] { .creature { animation: joy 0.45s ease-in-out 4 alternate; } .tail { animation: wag 0.22s infinite alternate; } .glow { animation: swell 1.9s; transform-box: fill-box; transform-origin: center; } }
+  [data-type="fire"] { .creature { animation: joy 0.17s ease-in-out 11 alternate; } .tail { animation: proud 0.25s infinite alternate; } }
+  [data-type="water"] { .creature { animation: rock 0.6s ease-in-out 3 alternate; } .tail { animation: swish 1.2s infinite; } }
+}
+
+@keyframes breathe { 0%, 60%, 100% { scale: 1; } 30% { scale: 1.008 0.985; } }
+@keyframes sway { 0%, 60%, 100% { rotate: 0deg; } 30% { rotate: 4deg; } }
+@keyframes nod { 0%, 60%, 100% { rotate: 0deg; } 30% { rotate: 3deg; } }
+@keyframes flicker { 0%, 60%, 100% { scale: 1; rotate: 0deg; } 15% { scale: 0.96 1.06; rotate: 2deg; } 30% { scale: 1.03 0.95; rotate: -2deg; } 45% { scale: 0.98 1.05; } }
+@keyframes swish { 0%, 60%, 100% { rotate: 0deg; } 15% { rotate: 7deg; } 45% { rotate: -5deg; } }
+@keyframes drift { 0% { opacity: 0; translate: 0 -70px; rotate: -20deg; } 15%, 80% { opacity: 1; } 100% { opacity: 0; translate: -60px 230px; rotate: 160deg; } }
+@keyframes ember { 0% { opacity: 0; translate: 0 50px; scale: 0.7; } 15%, 60% { opacity: 1; } 100% { opacity: 0; translate: 24px -230px; scale: 0.4; } }
+@keyframes bubble { 0% { opacity: 0; translate: 0 40px; scale: 0.5; } 20%, 85% { opacity: 1; } 50% { translate: 18px -90px; } 100% { opacity: 0; translate: -6px -230px; scale: 1.3; } }
+@keyframes blink { 0%, 83%, 100% { scale: 1; } 80% { scale: 1 0.08; } }
+@keyframes wake { 0%, 45% { scale: 1 0.08; } 55% { scale: 1 0.5; } 62%, 72% { scale: 1 0.12; } 85%, 100% { scale: 1; } }
+@keyframes snore { 0%, 60%, 100% { opacity: 0; translate: 0 24px; } 30% { opacity: 1; translate: 0 0; } }
+@keyframes brighten { from { opacity: 0.12; } to { opacity: 0.7; } }
+@keyframes undim { from { opacity: 0.45; } to { opacity: 0; } }
+@keyframes pulse { 0%, 100% { opacity: var(--low, 0.4); } 50% { opacity: 0.95; } }
+@keyframes hop { 15% { scale: 1.05 0.92; translate: 0 0; } 45% { scale: 0.98 1.03; translate: 0 -46px; } 75% { scale: 1.04 0.95; translate: 0 0; } }
+@keyframes nuzzle { 0%, 100% { rotate: 4deg; translate: 0 6px; } 50% { rotate: -6deg; translate: 6px -4px; } }
+@keyframes wag { from { rotate: -5deg; } to { rotate: 9deg; } }
+@keyframes float { 0% { opacity: 0; translate: 0 50px; scale: 0.5; } 30% { opacity: 1; scale: 1; } 100% { opacity: 0; translate: 10px -40px; scale: 1; } }
+@keyframes stare { 0%, 40% { scale: 1.25; } 46% { scale: 1 0.1; } 52%, 62% { scale: 1.1; } 68% { scale: 1 0.1; } 75%, 100% { scale: 1; } }
+@keyframes gasp { 0%, 70% { opacity: 1; scale: 2.2; } 74%, 100% { opacity: 0; scale: 1; } }
+@keyframes grin { 0%, 70% { opacity: 0; } 74%, 100% { opacity: 1; } }
+@keyframes scare { 0%, 2% { opacity: 0; } 7%, 32% { opacity: 1; } 42%, 100% { opacity: 0; } }
+@keyframes puff { 0%, 14% { opacity: 0; translate: 0 40px; } 22% { opacity: 1; } 55% { opacity: 0.9; } 80%, 100% { opacity: 0; translate: 0 -50px; } }
+@keyframes leap { 6%, 9% { translate: 0 0; scale: 1; } 13% { scale: 1.08 0.84; translate: 0 0; } 23%, 28% { scale: 0.84 0.88; translate: 0 -170px; } 38% { scale: 1.1 0.84; translate: 0 0; } 45%, 54% { scale: 1; translate: 0 0; rotate: 0deg; } 58%, 66%, 74% { rotate: -3deg; } 62%, 70%, 78% { rotate: 3deg; } 85%, 100% { scale: 1; translate: 0 0; rotate: 0deg; } }
+@keyframes far-shadow { 23%, 28% { scale: 0.6 1; opacity: 0.1; } }
+@keyframes perk { 0%, 45% { rotate: 16deg; } 58%, 70% { rotate: -9deg; } 64%, 76% { rotate: 9deg; } 90%, 100% { rotate: 0deg; } }
+@keyframes scatter { 0% { opacity: 0; scale: 0.5; } 18% { opacity: 1; scale: 1.2; translate: calc((var(--n) - 2) * 34px) -70px; } 75% { opacity: 1; } 100% { opacity: 0; translate: calc((var(--n) - 2) * 60px) 270px; rotate: 220deg; } }
+@keyframes scorch { 5%, 8% { translate: 0 0; scale: 1; } 11% { scale: 1.05 0.88; } 17% { scale: 0.92 0.94; translate: 0 -60px; } 25% { scale: 1.06 0.88; translate: 0 0; } 30% { scale: 1; translate: 0 0; rotate: 0deg; } 36% { rotate: 3.5deg; } 43% { rotate: -3.5deg; } 50%, 78% { rotate: 0deg; } 81%, 87% { rotate: -2.5deg; } 84%, 90% { rotate: 2.5deg; } 95%, 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes soot { 14% { fill: revert-layer; } 24%, 54% { fill: var(--soot); } 78%, 100% { fill: revert-layer; } }
+@keyframes burst { 0%, 7% { opacity: 0; scale: 0.5; } 13% { opacity: 1; scale: 1.02 1.1; } 20% { opacity: 1; scale: 0.98 0.95; } 28%, 100% { opacity: 0; scale: 0.9 0.4; } }
+@keyframes flare { 8% { scale: 1; } 15% { scale: 1.22; rotate: 14deg; } 26% { scale: 0.6; rotate: 0deg; } 60% { scale: 0.6; } 92%, 100% { scale: 1; } }
+@keyframes droop { 0%, 12% { rotate: 14deg; } 28%, 60% { rotate: -16deg; } 90%, 100% { rotate: 0deg; } }
+@keyframes lifted { 0%, 50% { opacity: 1; } 51%, 78% { opacity: 0; } 79%, 100% { opacity: 1; } }
+@keyframes wipe { 0%, 50% { opacity: 0; rotate: 0deg; } 51% { opacity: 1; } 55%, 63%, 71% { rotate: -52deg; } 59%, 67%, 75% { rotate: -28deg; } 78% { opacity: 1; rotate: 0deg; } 79%, 100% { opacity: 0; } }
+@keyframes slip { 5%, 7% { translate: 0 0; scale: 1; } 10% { rotate: 5deg; translate: -12px 0; } 14% { rotate: -9deg; translate: -10px 0; } 18% { rotate: 5deg; translate: -12px 0; } 28% { rotate: -34deg; scale: 0.84; translate: -30px -140px; } 36% { rotate: -20deg; scale: 0.92 0.76; translate: -20px -40px; } 52% { rotate: -14deg; scale: 0.9 0.8; translate: 50px -30px; } 63% { rotate: 0deg; scale: 1; translate: 20px 0; } 68%, 76%, 84% { rotate: -3deg; } 72%, 80%, 88% { rotate: 3deg; } 94%, 100% { rotate: 0deg; scale: 1; translate: 0 0; } }
+@keyframes puddle { 0%, 6% { opacity: 0; scale: 0.4 0.3; } 14% { opacity: 1; scale: 0.8 0.5; } 36%, 52% { opacity: 1; scale: 1.02 0.8; } 75%, 100% { opacity: 0; scale: 1.05 0.2; } }
+@keyframes crouch { to { scale: 1.06 0.86; } }
+@keyframes gather { from { opacity: 0; scale: 0.6 0.3; } to { opacity: 1; scale: 1; } }
+@keyframes twirl { 0% { scale: 1.06 0.86; } 40% { scale: -0.7 1; opacity: 1; } 100% { scale: 0.15 0.8; opacity: 0; } }
+@keyframes ignite { from { scale: 1.06 0.86; } to { scale: 1.25 0.7; rotate: 6deg; opacity: 0; } }
+@keyframes whirl { to { stroke-dashoffset: -900; } }
+@keyframes blaze { from { scale: 0.78 0.95; transform: skewX(14deg); } to { scale: 0.8 1.08; transform: skewX(22deg); } }
+@keyframes surge { from { scale: 1 0.95; } to { scale: 1.02 1.12; translate: 14px -8px; } }
+@keyframes settle { from { opacity: 1; } to { opacity: 0; scale: 1.1 0.5; } }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pounce { 0% { scale: 1.05 0.88; translate: 0 0; } 40%, 48% { scale: 0.96 1.02; translate: 0 -100px; } 80% { scale: 1.05 0.93; translate: 0 0; } 100% { scale: 1; translate: 0 0; } }
+@keyframes caught { 0%, 44% { opacity: 0; } 45%, 100% { opacity: 1; } }
+@keyframes held { 0%, 62% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes lifted-to-eat { 0%, 62% { opacity: 0; } 66%, 100% { opacity: 1; } }
+@keyframes eaten { 0%, 18% { opacity: 1; scale: 1; } 20%, 36% { scale: 0.78; } 38%, 54% { scale: 0.5; opacity: 1; } 58%, 100% { scale: 0; opacity: 0; } }
+@keyframes munch { from { rotate: -2deg; translate: 0 -4px; } to { rotate: 5deg; translate: 4px 8px; } }
+@keyframes joy { from { translate: 0 0; scale: 1.02 0.97; } to { translate: 0 -26px; scale: 0.99 1.02; } }
+@keyframes rock { from { rotate: -3.5deg; } to { rotate: 3.5deg; } }
+@keyframes proud { from { scale: 1.05; rotate: -4deg; } to { scale: 1.2; rotate: 8deg; } }
+@keyframes swell { 25%, 75% { scale: 1.3; } }
+@keyframes shadow { 45% { opacity: 0.1; } }
+@keyframes hidden { 0%, 90% { opacity: 0; } }
+@keyframes shown { 0%, 90% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) { *, [data-act] * { animation: none !important; transition: none !important; } [data-act="enjoy"] :is(.treat, .hearts path), [data-act="petted"] .hearts path { opacity: 1; } .whirl { opacity: 0 !important; } }

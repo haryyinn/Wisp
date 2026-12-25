@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Only files in this folder may load. Nothing can be fetched from the internet. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-eval'; style-src file: 'unsafe-inline'; font-src file:; img-src file:">
+  <title>Wisp</title>
+  <link rel="stylesheet" href="lib/temml.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside>
+    <button id="new-chat" title="New chat (⌘N)">New chat</button>
+    <input id="search" type="search" placeholder="Search chats" aria-label="Search chats" title="Search (⌘F)">
+    <nav id="chats" aria-label="Saved chats"></nav>
+    <button id="activity-button">Activity</button>
+    <button id="folders-button">Folders</button>
+    <button id="settings-button" title="Settings (⌘,)">Settings</button>
+    <p id="status" role="status"></p>
+  </aside>
+
+  <main>
+    <header id="bubble-bar">
+      <strong id="name-tag"></strong>
+      <button id="small-new" title="New chat" aria-label="New chat">+</button>
+      <button id="open-full" title="Open full window" aria-label="Open full window">⤢</button>
+      <button id="close-small" title="Close (Esc)" aria-label="Close">×</button>
+    </header>
+    <div id="scroll">
+      <section id="welcome">
+        <h1 id="hello">Hey!</h1>
+        <p id="privacy"></p>
+        <button class="example">Solve 3x² − 12x + 9 = 0 and show the steps</button>
+        <button class="example">Write a short message asking a supplier for a delivery date</button>
+        <button class="example">Which files changed most recently in my folders?</button>
+        <button id="choose-folders">Choose the folders I may look in</button>
+      </section>
+      <section id="messages" aria-label="Conversation"></section>
+    </div>
+
+    <form id="composer">
+      <p id="notice" role="alert"></p>
+      <div id="box">
+        <textarea id="input" rows="1" aria-label="Message"></textarea>
+        <div id="controls">
+          <fieldset id="mode">
+            <legend>Answer mode</legend>
+            <label title="Best for everyday questions"><input type="radio" name="mode" value="quick" checked><span>Quick</span></label>
+            <label title="Slower. Best for maths and harder problems"><input type="radio" name="mode" value="think"><span>Think</span></label>
+          </fieldset>
+          <button id="send" type="submit">Send</button>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <dialog id="folders">
+    <h2>Folders</h2>
+    <p>Wisp can look only in these folders and everything inside them. Choose your home folder to allow all your files. Passwords, hidden files and system folders always stay off limits.</p>
+    <ul id="folder-list"></ul>
+    <p id="folder-problem" role="alert"></p>
+    <div><button id="add-folder">Add folder…</button><button id="close-folders">Done</button></div>
+  </dialog>
+
+  <dialog id="activity">
+    <h2>Activity</h2>
+    <p>Everything Wisp did, was refused, or was told not to do. Newest first.</p>
+    <div id="activity-list"></div>
+    <div><span></span><button id="close-activity">Done</button></div>
+  </dialog>
+
+  <dialog id="settings">
+    <h2>Settings</h2>
+
+    <fieldset class="choices">
+      <legend>Appearance</legend>
+      <label><input type="radio" name="theme" value="system"><span>Same as Mac</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+    </fieldset>
+
+    <h3>Character</h3>
+    <p id="companion-problem" role="alert"></p>
+    <fieldset id="companion-choices">
+      <div id="creatures" role="radiogroup" aria-label="Character"></div>
+      <label>Size <input type="range" id="companion-height"></label>
+      <div class="row" id="companion-sizes"></div>
+      <div class="row" id="play">See it move: <button value="hop">Hop</button><button value="petted">Pet</button><button value="startled">Startle</button><button value="berry">Toss a berry</button></div>
+      <div class="row">
+        <label><input type="checkbox" id="companion-shown"> Show on the desktop</label>
+        <label><input type="checkbox" id="companion-on-top"> Keep above other windows</label>
+      </div>
+    </fieldset>
+
+    <h3>How we talk</h3>
+    <form id="manner">
+      <label>What should I call you? <input name="call_me" maxlength="40" autocomplete="off" placeholder="Your name or nickname"></label>
+      <label>What do you want to call me? <input name="my_name" maxlength="40" autocomplete="off" placeholder="The character's name"></label>
+      <fieldset class="choices" id="tones"><legend>How should I sound?</legend></fieldset>
+      <label>Anything else I should know? <textarea name="extra" rows="2" maxlength="400" placeholder="For example: I'm a student. Keep it short. No emoji."></textarea></label>
+    </form>
+    <h3>Internet</h3>
+    <div class="row"><label><input type="checkbox" id="internet"> Let me look things up online</label></div>
+    <p>Search words go to You.com, and websites see a visit from your Mac. If I have looked at your files or other chats, I show you the search words first, unless you typed them yourself.</p>
+
+    <p>Your settings stay on your Mac. However I sound, I still ask before changing anything.</p>
+    <div><span></span><button id="close-settings">Done</button></div>
+  </dialog>
+
+  <script src="lib/temml.min.js"></script>
+  <script src="format.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

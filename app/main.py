@@ -1,0 +1,266 @@
+"""Opens the Wisp window and connects it to the model and saved chats."""
+
+import json
+import secrets
+import subprocess
+import threading
+from concurrent.futures import Future
+from pathlib import Path
+
+import AppKit
+import webview
+from PyObjCTools import AppHelper
+
+import actions
+import agent
+import safety
+import store
+import tools
+from companion import Companion
+from model import EFFORT, Model, ModelError
+
+PAGE = Path(__file__).resolve().parent / "ui" / "index.html"
+THEMES = {"system": None, "light": AppKit.NSAppearanceNameAqua, "dark": AppKit.NSAppearanceNameDarkAqua}
+LONGEST = {"call_me": 40, "my_name": 40, "tone": 20, "extra": 400}  # letters; the model reads these before every chat
+
+
+class Api:
+    """The page can call every method here that does not start with an underscore."""
+
+    def __init__(self):
+        self._window = self._small = None
+        self._answering = threading.Lock()
+        self._card_id, self._decision = None, Future()
+        self._status, self._doing = "asleep", None
+        self._companion = None
+        self._model = Model(self._set_status)
+
+    def status(self):
+        return self._status
+
+    def wake(self, chat_id=None):
+        """The user is about to ask something, so get the model ready."""
+        if not self._answering.locked():
+            self._model.cancelled.clear()
+            saved = store.messages(chat_id) if chat_id else []
+            threading.Thread(target=agent.wake, args=(self._model, saved), daemon=True).start()
+
+    def list_chats(self, search=""):
+        return store.list_chats(search)
+
+    def messages(self, chat_id):
+        return store.messages(chat_id)
+
+    def delete_chat(self, chat_id):
+        store.delete_chat(chat_id)
+
+    def stop(self):
+        """End whatever is happening. A card still waiting counts as a no."""
+        self._model.cancel()
+        self._decide(False)
+        actions.stop()
+
+    def decide(self, card_id, agreed):
+        """The user pressed a button on the approval card. Only the card on screen counts, and only once."""
+        if card_id == self._card_id:
+            self._decide(agreed is True)
+
+    def _decide(self, agreed):
+        if not self._decision.done():
+            self._decision.set_result(agreed)
+
+    def _approve(self, chat_id, card):
+        """Show the card and wait for a click. The model has no way to answer this."""
+        self._card_id, self._decision = secrets.token_hex(8), Future()
+        if self._model.cancelled.is_set():
+            return False
+        self._send_to_page("card", chat_id=chat_id, piece={**card, "id": self._card_id})
+        self._now("waiting")
+        agreed = self._decision.result()
+        self._send_to_page("decided", chat_id=chat_id, piece="")
+        self._now("working" if agreed else "thinking")
+        return agreed
+
+    def send(self, chat_id, text, mode):
+        """Save the message and start answering. The answer arrives through receive() in app.js."""
+        text = text.strip()
+        if not text or mode not in EFFORT:
+            return {"error": "Type a message first."}
+        if len(text.encode()) > agent.MAX_BYTES:
+            return {"error": "That message is too long for the model. Try splitting it into parts."}
+        if not self._answering.acquire(blocking=False):
+            return {"error": "Still answering. Stop the current answer first."}
+        try:
+            self._model.cancelled.clear()
+            chat_id = chat_id or store.new_chat(" ".join(text.split())[:60])
+            store.add_message(chat_id, "user", text)
+            self._now("thinking")
+            threading.Thread(target=self._answer, args=(chat_id, mode), daemon=True).start()
+        except Exception:
+            self._now(None)
+            self._answering.release()
+            raise
+        return {"chat_id": chat_id}
+
+    def _answer(self, chat_id, mode):
+        text, error = "", None
+        try:
+            for kind, piece in agent.answer(self._model, store.messages(chat_id), mode, lambda card: self._approve(chat_id, card)):
+                self._now("writing" if kind == "text" else "thinking")
+                if kind == "text":
+                    text += piece
+                elif kind == "step":
+                    if text:
+                        store.add_message(chat_id, "assistant", text)
+                        text = ""
+                    store.add_message(chat_id, "step", json.dumps(piece))
+                    if piece["decision"] == "not needed":  # looking only, so keep no copy of what it read
+                        store.log(piece["title"], "", "not needed", "")
+                    else:
+                        store.log(piece["title"], piece["arguments"], piece["decision"], piece["result"])
+                self._send_to_page(kind, chat_id=chat_id, piece=piece)
+        except ModelError as problem:
+            error = str(problem)
+        except Exception as problem:
+            error = f"Something went wrong: {problem}"
+        finally:
+            if text:
+                store.add_message(chat_id, "assistant", text)
+            self._now(None)
+            self._answering.release()
+        self._send_to_page("done", chat_id=chat_id, error=error)
+
+    def activity(self):
+        return store.activity()
+
+    def folders(self):
+        return [str(folder) for folder in safety.folders()]
+
+    def add_folder(self):
+        """Show the Mac's own folder picker. Returns a problem to show, or nothing."""
+        for folder in self._window.create_file_dialog(webview.FileDialog.FOLDER) or []:
+            try:
+                safety.add_folder(folder)
+            except safety.NotAllowed as problem:
+                return str(problem)
+
+    def remove_folder(self, folder):
+        safety.remove_folder(folder)
+
+    def open_file(self, path):
+        """Open a file the user clicked. Returns a problem to show, or nothing."""
+        try:
+            tools.open_file(path)
+            store.log(f"Opened {Path(path).name}", path, "clicked", "")
+        except (safety.NotAllowed, OSError, subprocess.SubprocessError) as problem:
+            return str(problem) if isinstance(problem, safety.NotAllowed) else "That file could not be opened."
+
+    def open_page(self, address):
+        """Show a web page the user clicked in their own browser. Returns a problem to show, or nothing."""
+        if not address.startswith(("https://", "http://")):
+            return "Only web pages can be opened here."
+        subprocess.run(["open", address], capture_output=True, timeout=20)
+        store.log("Opened a web page", address, "clicked", "")
+
+    def settings(self):
+        tones = {tone: label for tone, (label, _) in agent.TONES.items()}
+        return {**store.settings(), "name": agent.name(), "creature": store.companion().get("creature"), "tones": tones}
+
+    def change_theme(self, theme):
+        if theme in THEMES:
+            store.save_setting("theme", theme)
+            AppHelper.callAfter(_use_theme)
+
+    def change_internet(self, on):
+        store.save_setting("internet", "on" if on is True else "off")
+        self._send_to_page("settings")
+
+    def change_manner(self, choices):
+        """How it talks, and what the two of you call each other."""
+        for name, longest in LONGEST.items():
+            value = " ".join(str(choices.get(name, "")).split())[:longest]
+            if name != "tone" or value in agent.TONES:
+                store.save_setting(name, value)
+        self._send_to_page("settings")
+
+    def companion(self):
+        return self._companion and self._companion.settings()
+
+    def change_companion(self, name, value, save=True):
+        self._companion.change(name, value, save)
+
+    def play(self, act):
+        self._companion.play(act)
+
+    def open_full(self, chat_id):
+        """Carry on in the main window with the chat from the small one."""
+        self._window.run_js(f"showChat({json.dumps(chat_id)})")
+        self.close_small()
+        self._window.restore()
+        self._window.show()
+
+    def close_small(self):
+        self._companion.close_small()
+
+    def fit_small(self, height):
+        if self._companion:
+            self._companion.fit_small(height)
+
+    def _set_status(self, status):
+        self._status = status
+        self._send_to_page("status", status=status)
+        self._tell_companion()
+
+    def _now(self, doing):
+        """What the current request is doing: thinking, writing, waiting, working, or None when there is no request."""
+        self._doing = doing
+        self._tell_companion()
+
+    def _tell_companion(self):
+        """The creature only ever hears one word."""
+        if self._companion:
+            busy = self._doing and (self._doing == "waiting" or self._status == "ready")
+            self._companion.react(self._doing if busy else self._status)
+
+    def _send_to_page(self, kind, **details):
+        for window in (self._window, self._small):
+            if window and window.events.loaded.is_set():
+                window.run_js(f"receive({json.dumps({'kind': kind, **details})})")
+
+    def _ready(self, window, small):
+        small.events.loaded.wait(10)  # the bubble needs its finished page
+        self._window, self._small = window, small
+        self._companion = Companion(window, small)
+        small.run_js("fitBubble()")
+        if not self._companion.chosen:
+            self._send_to_page("choose")
+
+    def _quit(self):
+        small, self._window, self._small = self._small, None, None
+        self.stop()
+        self._model.quit()
+        if small:
+            small.destroy()
+
+
+def _use_theme():
+    """Light, dark, or whatever the Mac uses. Every window and page follows this."""
+    look = THEMES[store.settings()["theme"]]
+    AppKit.NSApplication.sharedApplication().setAppearance_(look and AppKit.NSAppearance.appearanceNamed_(look))
+
+
+def main():
+    store.setup()
+    _use_theme()
+    api = Api()
+    window = webview.create_window(
+        "Wisp", PAGE.as_uri(), js_api=api, width=1040, height=720, min_size=(680, 460), text_select=True
+    )
+    small = webview.create_window("Small chat", PAGE.as_uri() + "#small", js_api=api, hidden=True, text_select=True)
+    window.events.loaded += lambda: api._ready(window, small)
+    window.events.closing += api._quit
+    webview.start()
+
+
+if __name__ == "__main__":
+    main()
