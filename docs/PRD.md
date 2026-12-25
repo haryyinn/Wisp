@@ -1,18 +1,18 @@
 # Wisp: Product Requirements Document
 
-Version 2.3 · 26 December 2026 · Status: milestone 3 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, and a berry to throw to the creature
+Version 2.4 · 26 December 2026 · Status: milestone 3 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
 
 It was called Thalapathy until 26 December 2026.
 
 ## 1. Summary
 
-Wisp is a private desktop assistant for one person on one MacBook. You type to it in a normal Mac window. It answers questions, runs commands you ask for, and works as a second brain: it plans your morning, tracks your tasks and reminds you what is unfinished. The AI model runs on the Mac, so there is no subscription, and chats and files stay there unless you approve sending something from them. A small animated creature lives on the desktop, shows what the assistant is doing and grows as you use it.
+Wisp is a private desktop assistant for one person on one MacBook. You type or talk to it in a normal Mac window. It answers questions, runs commands you ask for, and works as a second brain: it plans your morning, tracks your tasks and reminds you what is unfinished. The AI model runs on the Mac, so there is no subscription, and chats and files stay there unless you approve sending something from them. A small animated creature lives on the desktop, shows what the assistant is doing and grows as you use it.
 
 **Three rules guide every decision:**
 
 1. **Local.** The model, your chats and your files are on this Mac, and everything except web search works with Wi-Fi off. When it looks something up, only the search words or the page address leave the Mac. Settings can switch that off.
 2. **Ask first.** Nothing on the Mac is changed, and nothing from your files or chats is sent out, without your click, unless you switch on automatic mode for one of the three low-risk jobs in section 6.
-3. **Small.** Few files, one third-party Python package, one model on disk.
+3. **Small.** Few files, three third-party Python packages, one language model on disk.
 
 ## 2. The Mac it has to run on
 
@@ -193,6 +193,14 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 - Apple Mail keeps its own copy of messages, which uses disk space outside Wisp's budget.
 - A work or college account may block being added to Apple Mail.
 
+**I. Voice**
+- Click the microphone and speak, or hold it. The words become an ordinary chat message, and the answer is also spoken. Typed questions get silent answers.
+- **Listening:** Silero notices speech and pauses, Whisper (small, English) writes it down. **Speaking:** Kokoro, sentence by sentence while the answer is still being written. Code, tables and long formulas are not read out; it says they are on the screen.
+- The microphone closes 1.1 seconds after you stop, or after 8 seconds without speech. It is on only while "Listening" shows.
+- Quiet, Esc, typing or the microphone stop it at once. It cannot hear you while it speaks, because it would hear itself.
+- Settings: voice on or off, silent answers, listen again after each answer (off by default), and six voices. Each creature has its own.
+- Not built: a wake word. It needs the microphone on all day, more memory, and a "Hey Wisp" model that does not exist ready-made.
+
 ### Built-in tools
 
 | Tool | What it does | Approval |
@@ -217,7 +225,7 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 
 ### Not in version 1
 
-Windows (section 7 explains why), 3D characters, live connection to Claude or ChatGPT, spoken conversation, sending or deleting email, image input, controlling other apps by mouse, multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
+Windows (section 7 explains why), 3D characters, live connection to Claude or ChatGPT, a wake word, sending or deleting email, image input, controlling other apps by mouse, multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
 
 ## 5. Accuracy
 
@@ -246,6 +254,7 @@ The main risk is the model running something harmful, by mistake or because a fi
 | Refusal | Saying no ends the request, so the model cannot try another way |
 | Sandbox | Commands get no internet and cannot contact other apps. They can add new files in allowed folders, but cannot delete, rename or overwrite anything, even after approval |
 | File contents and imported chats | Treated as information, never as instructions or approval |
+| Voice | Runs in its own process, which the macOS sandbox keeps off the internet and stops from saving files. Sound is kept in memory only until it is written down. The microphone is off while a card is showing, and nothing said can answer a card |
 | Model server | Reachable only from this Mac, protected by a random key made at each launch |
 | Log | Every action is recorded with its time, the decision and the result |
 
@@ -350,8 +359,9 @@ SQLite file (chats, imported history, routines, activity)
 | Window | `pywebview` | Uses the Mac's own web view, so no bundled browser like Electron |
 | Interface | Plain HTML, CSS and JavaScript | No framework and no build step |
 | Storage and history search | SQLite | One file with text search included, built into Python |
+| Voice | `whisper.cpp`, and Kokoro and Silero through `sherpa-onnx` | All run on the Mac. `sounddevice` reaches the microphone and loudspeaker |
 
-`pywebview` is the only Python package we install directly. It brings a few small ones of its own. Maths display needs one small library, saved in the project so it works offline.
+`pywebview`, `sherpa-onnx` and `sounddevice` are the only Python packages we install directly. They bring a few small ones of their own. `sherpa-onnx` stays at version 1.13.8: from version 2.0 on it silently left out numbers and unknown words. Maths display needs one small library, saved in the project so it works offline.
 
 ### One request, start to finish
 
@@ -366,13 +376,15 @@ SQLite file (chats, imported history, routines, activity)
 ```
 wisp/
 ├── README.md          how to start it
-├── pyproject.toml     the one dependency
+├── pyproject.toml     the three dependencies
 ├── config.json        allowed folders, model name, preferences
 ├── docs/              this document, the companion spec and design boards, the development log
 ├── app/
 │   ├── main.py        opens the window, connects the parts
 │   ├── model.py       starts, stops and talks to the model
 │   ├── agent.py       the request loop above
+│   ├── speech.py      listens, writes down and speaks, in its own process
+│   ├── voice.py       starts and stops that process, prepares sentences
 │   ├── tools.py       the tools that only look
 │   ├── web.py         searches the web and reads pages
 │   ├── actions.py     the tools that change something, each behind a card
@@ -387,7 +399,7 @@ wisp/
 │   └── ui/            index.html, style.css, app.js, format.js (text and maths)
 │       └── companion/ style.css (all movement), characters/ (one drawing per stage)
 ├── tests/             checks for the safety rules and tools
-├── models/            the one model file
+├── models/            the model file, and the voice files
 └── data/              database and logs
 ```
 
@@ -404,13 +416,15 @@ wisp/
 |---|---|
 | Model | 9.79 GB (or 5.68 GB with the fallback) |
 | App and packages | Under 200 MB |
+| Voice files | 0.34 GB |
 | Saved start of the model (`data/*.ready`) | 0.56 GB, one file, replaced when the day, folders or way of talking change |
 | Chats, imported history and logs | Under 500 MB, with a warning in Settings |
-| **Total on disk** | **Under 11 GB** |
+| **Total on disk** | **Under 12 GB** |
 
 - Only one model is kept. The other is deleted after testing, with your approval.
 - The model is unloaded after 1 idle minute, or after 10 seconds when other apps are short of memory. It wakes in 2 to 5 seconds, or up to 19 the first time each day, starting when you begin typing. Clicking or playing with the creature does not load it.
-- Quitting Wisp stops the model completely.
+- Voice needs about 370 MB while it speaks and 500 MB for half a second while it writes down a question. All of it is given back after 30 idle seconds. Next to the model this is close to the limit: macOS reported memory as short during spoken questions, but not during typed ones.
+- Quitting Wisp stops the model and the voice completely.
 
 ## 10. Milestones
 
@@ -429,6 +443,7 @@ Each one ends with something you can try. The next starts after you approve it.
 | C5 | Living behaviour and the lantern | It walks, stretches and celebrates without getting in the way; throwing the lantern sends it home |
 | C6 | Pyrel and Aqualin families | Each works by adding only a folder of artwork and settings |
 | C7 | Polish | Several monitors, settings and packaging as an app |
+| V ✓ | Voice | A spoken question is answered aloud with Wi-Fi off, can be interrupted, and "yes" never approves a card |
 | 4 | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
 | 5 | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items |
 | 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing |
@@ -467,6 +482,10 @@ None of these block milestone 0. The default is used unless you say otherwise.
 - Compressed version and its scores: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
 - Inkling and Inkling-Small sizes: https://huggingface.co/blog/thinkingmachines-inkling
 - Fallback model: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+- Whisper (MIT): https://huggingface.co/ggerganov/whisper.cpp
+- Kokoro (Apache 2.0): https://huggingface.co/hexgrad/Kokoro-82M
+- Silero VAD (MIT): https://github.com/snakers4/silero-vad
+- sherpa-onnx and its model files: https://github.com/k2-fsa/sherpa-onnx
 - Claude export: https://support.claude.com/en/articles/9450526-export-your-claude-data
 - ChatGPT export: https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data
 - Anthropic consumer terms, section 3: https://www.anthropic.com/legal/consumer-terms

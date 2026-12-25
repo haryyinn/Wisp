@@ -154,6 +154,15 @@ class Talking(unittest.TestCase):
             self.assertIsNone(re.search(r"[._]decide|_approve|tools\.|actions\.", code))
 
 
+class Missing(unittest.TestCase):
+    def test_without_the_voice_files_it_says_so_and_starts_nothing(self):
+        told = MagicMock()
+        with patch.object(voice, "FILES", voice.FILES / "nothing"), patch.object(voice.subprocess, "Popen") as start, patch.object(voice, "may_listen", lambda then: then(True)):
+            voice.Voice(told).listen()
+        start.assert_not_called()
+        told.assert_called_once_with("problem", {"text": voice.MISSING})
+
+
 class Reading(unittest.TestCase):
     def read(self, text, step):
         said = []
@@ -262,6 +271,12 @@ class Hearing(unittest.TestCase):
         self.assertEqual(self.closes_after((20, quiet)), 8.0)
         self.assertIsNone(self.closes_after((1, loud), (3, quiet), held=True))
         self.assertAlmostEqual(self.closes_after((70, loud), held=True), 60, delta=0.1)
+
+    def test_a_failure_is_told_and_closes_the_microphone(self):
+        with patch.object(speech, "silero", side_effect=OSError("no file")):
+            self.ear.listen()
+            self.assertIn("no file", self.until("problem")["text"])
+        self.assertFalse(self.ear.busy())
 
     def test_a_cancelled_question_is_forgotten(self):
         self.ear.listen()

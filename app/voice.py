@@ -20,7 +20,8 @@ SANDBOX = f"""(version 1)
 (deny file-write*)
 (allow file-write* (literal "/dev/null") (subpath "{CACHE}/com.apple.metal"))"""
 ASK = "Allow the microphone for the app that started Wisp in System Settings, Privacy & Security, Microphone. Then try again."
-
+FILES = Path(__file__).resolve().parent.parent / "models" / "voice"
+MISSING = "The voice files are not on this Mac yet. README.md says how to get them."
 
 VOICES = {"Heart": 3, "Bella": 2, "Emma": 21, "Puck": 18, "Michael": 16, "George": 26}  # Kokoro's numbers for them
 OWN = {"tumbri": "Heart", "pyrel": "Puck", "aqualin": "Emma"}  # each creature's own voice, unless another is chosen
@@ -49,7 +50,7 @@ class Voice:
         self._order("cancel", start=False)
 
     def say(self, text, voice):
-        """Say this after whatever is being said. Saying nothing only gets the voice ready."""
+        """Say this after whatever is being said."""
         self._order("say", text=text, speaker=VOICES[voice])
 
     def end(self):
@@ -66,6 +67,8 @@ class Voice:
             engine.kill()
 
     def _order(self, order, start=True, **details):
+        if start and not FILES.exists():
+            return self._on_event("problem", {"text": MISSING})
         with self._lock:
             if not self._engine or self._engine.poll() is not None:
                 if not start:

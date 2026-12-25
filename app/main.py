@@ -128,7 +128,6 @@ class Api:
         if chosen["voice"] != "on" or chosen["speak"] != "on":
             return None
         speaker = self._speaker()
-        self._voice.say("", speaker)  # get ready while the model thinks
         return Reader(lambda sentence: self._voice.say(sentence, speaker))
 
     def _speaker(self):

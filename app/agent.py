@@ -37,7 +37,7 @@ Write equations, but not prices or single numbers, in LaTeX between \\( and \\),
 
 ONLINE = "Use search_web, then read_page if needed, for anything recent, changing or that you are unsure of, and name the website you used."
 OFFLINE = "You have no internet access."
-ALOUD = "\n(I am talking to you and will hear your answer. Use one to three short sentences, without lists or symbols.)"
+ALOUD = "\n(Spoken. Answer in one to three short sentences.)"
 
 
 def answer(model, saved, mode, approve, aloud=False):

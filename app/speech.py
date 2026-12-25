@@ -78,6 +78,13 @@ class Ear:
             tell("cancelled")
 
     def _hear(self, turn, sound):
+        try:
+            self._follow(turn, sound)
+        except Exception as problem:
+            self.cancel()
+            tell("problem", text=f"I could not write that down: {problem}")
+
+    def _follow(self, turn, sound):
         """Follow one question from the first word to the written text."""
         ear, at, words = silero(), 0, None
         while turn == self._turn:
@@ -117,7 +124,6 @@ class Mouth:
         return self._loudspeaker is not None or not self._sentences.empty()
 
     def say(self, text, speaker):
-        """Nothing to say only gets Kokoro ready."""
         self._sentences.put((self._turn, text, speaker))
 
     def end(self):
@@ -152,15 +158,14 @@ class Mouth:
                 if speaker:
                     tell(speaker)
             return
-        self._kokoro = self._kokoro or load_kokoro()
-        if text:
-            spoken = self._kokoro.generate(text, sid=speaker)
-            louder = min(0.8 / max(map(abs, spoken.samples), default=1), 4) * 32767  # every voice and sentence equally loud
-            sound = array.array("h", [int(sample * louder) for sample in spoken.samples]).tobytes()
-            with self._changing:
-                if turn == self._turn:
-                    self._sound += sound
-            self._open(spoken.sample_rate)
+        self._kokoro = self._kokoro or load_kokoro()  # only now, so that less memory is used while the model thinks
+        spoken = self._kokoro.generate(text, sid=speaker)
+        louder = min(0.8 / max(map(abs, spoken.samples), default=1), 4) * 32767  # every voice and sentence equally loud
+        sound = array.array("h", [int(sample * louder) for sample in spoken.samples]).tobytes()
+        with self._changing:
+            if turn == self._turn:
+                self._sound += sound
+        self._open(spoken.sample_rate)
 
     def _open(self, rate):
         if not self._loudspeaker and self._sound:

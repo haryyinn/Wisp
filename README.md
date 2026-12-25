@@ -6,10 +6,24 @@ A private assistant that runs on your Mac, with a small animated creature on you
 
 ## Set it up on a new Mac
 
-It needs a Mac with Apple silicon, 16 GB of memory and about 11 GB of free disk space. It has been tested on one Mac, a MacBook Air M5.
+It needs a Mac with Apple silicon, 16 GB of memory and about 12 GB of free disk space. It has been tested on one Mac, a MacBook Air M5.
 
-1. Install the tools: `brew install uv llama.cpp`
+1. Install the tools: `brew install uv llama.cpp whisper.cpp`
 2. Download `Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf` (9.8 GB) from [ISTA-DASLab on Hugging Face](https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF) and put it in a folder named `models` inside this project.
+3. To talk to it, download the voice files (about 320 MB) from inside this project. Without them everything else still works.
+
+```bash
+mkdir -p models/voice
+```
+```bash
+curl -L -o models/voice/ggml-small.en-q5_1.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin
+```
+```bash
+curl -L -o models/voice/silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+```
+```bash
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2 | tar xj -C models/voice && mv models/voice/kokoro-int8-multi-lang-v1_0 models/voice/kokoro
+```
 
 Your chats, settings and allowed folders stay in `data/` and `config.json`, which git ignores.
 
@@ -23,6 +37,10 @@ uv run python app/main.py
 - Return sends, Shift+Return adds a line, Esc stops an answer.
 - **Folders** (bottom left) sets where it may look. It sees nothing until you add one. You can allow your whole home folder: passwords, mail, messages and browser data stay off limits.
 - It can **search the web and read pages**. Ask "what's the weather in London?" or "what does this page say?". It asks first if a search would include something from your files or chats. Settings has a switch that turns the internet off.
+- **Talk to it:** click the microphone, speak, and stop. It notices when you have finished and answers aloud. Or hold the button while you speak, if you like long pauses. This also works in the speech bubble. The first time, macOS asks whether the app you started Wisp from (Terminal, for example) may use the microphone.
+- **Interrupt it:** press Quiet, Esc or the microphone, or just start typing. It cannot hear you while it is speaking, so talking over it does nothing.
+- **Voice settings:** switch voice off completely, keep answers silent, choose one of six voices, or have it listen again after each answer.
+- Your voice stays on this Mac. It is turned into text here, never saved as a recording, and the part that listens has no internet access. An approval card always needs a click: saying "yes" does nothing.
 - Say "open…" to open a file. If several are close, click the one you want.
 - Anything that changes your Mac shows a card first. Nothing happens until you click its button. Return never approves.
 - **Activity** (bottom left) lists what it did, what was refused and what you turned down. Deleting a chat does not clear it.
@@ -48,13 +66,15 @@ uv run python app/main.py
 | `app/berry.py` | The berry in the menu bar and how it flies |
 | `app/travel.py` | The short-lived window in which the creature travels to a berry |
 | `app/model.py` | Starts, stops and talks to the model |
+| `app/speech.py` | Listens, writes down and speaks, in its own process without internet |
+| `app/voice.py` | Starts and stops that process, and turns answers into sentences to say |
 | `app/store.py` | Saves chats, the activity log and your settings |
 | `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, and `format.js` for text and maths |
 | `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings (`characters/`) and the berry (`berry.svg`) |
-| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model and companion |
+| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice and companion |
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |
-| `models/` | The model file |
+| `models/` | The model file, and the voice files in `voice/` |
 | `data/` | Your chats (`wisp.db`), the model's log, and a 0.6 GB `.ready` file that lets the model start quickly. That one can be deleted; it is made again |
 
 ## If something goes wrong
@@ -63,6 +83,7 @@ uv run python app/main.py
 - **Answers get slower over time:** a MacBook Air has no fan, so it slows down as it warms up. It recovers after a short rest.
 - **No berry in the menu bar:** a full menu bar hides icons behind the notch. Quit another menu bar app, or use **Toss a berry** in Settings.
 - **macOS asks about access to Downloads or Documents:** choose Allow, or Wisp cannot see that folder.
+- **It does not hear you:** open System Settings, Privacy & Security, Microphone, and allow the app you started Wisp from.
 - **"Your Mac ran out of memory for the model":** close some browser tabs or apps, then send the message again. Safari tabs are usually the biggest.
 - **The Mac feels slow:** close some browser tabs, or quit Wisp to free the memory at once.
 

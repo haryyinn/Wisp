@@ -2,6 +2,62 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · Voice
+
+You can talk to Wisp and it answers aloud, all on this Mac. Built and checked one phase at a time.
+
+| Phase | Result |
+|---|---|
+| 1 Microphone and writing down | Hold or click the microphone. Whisper writes the words, which go the same way as a typed message |
+| 2 Speaking | Kokoro speaks the answer sentence by sentence while it is still being written |
+| 3 Interrupting | Quiet, Esc, typing or the microphone stop it at once |
+| 4 Taking turns | It notices when you have finished. It can listen again after each answer (off by default) |
+| 5 Wake word | **Not built.** It was optional, needs the microphone on all day and more memory, and there is no ready-made "Hey Wisp" model |
+| 6 Creature and settings | Ears up while listening, mouth moving while speaking, on top of its real status. On or off, silent answers, six voices |
+
+### How it is kept safe
+
+- Listening and speaking happen in a process of their own. The macOS sandbox refuses it the internet and refuses it saving files.
+- The voice code has no connection to approvals or tools, and a test checks that. While a card is showing the microphone does not open, and words that still arrive are thrown away.
+- Sound stays in memory until it is written down. Switched off, the process never starts.
+
+### Code changes
+
+| File | Change |
+|---|---|
+| `app/speech.py` | **New.** The separate process: microphone, Silero, Whisper, Kokoro, loudspeaker |
+| `app/voice.py` | **New.** Starts and stops it in the sandbox, asks for the microphone, and turns an answer into sentences to say |
+| `app/main.py` | Connects voice to the chat; the status is "waiting" before a card is shown, not just after |
+| `app/agent.py` | Tells the model a question was spoken, so the answer is short. This is not saved in the chat |
+| `app/companion.py`, `app/ui/companion/style.css` | Shows listening and speaking |
+| `app/store.py` | Four voice settings |
+| `app/ui/index.html`, `app.js`, `style.css` | Microphone button, listening bar, Quiet button, Voice in Settings |
+| `tests/test_voice.py` | **New.** 20 tests |
+| `pyproject.toml`, `uv.lock` | `sherpa-onnx` 1.13.8 and `sounddevice` 0.5.6 |
+
+### What was checked
+
+127 automated tests pass. **The real microphone has not been tested:** macOS wants a person to allow it. A stand-in played recorded sentences into the real voice process, the real windows and the real model.
+
+| Check | Result |
+|---|---|
+| Writing down after you stop | 0.4 s; every test sentence was right |
+| Room noise, words wrong out of 46 at three levels | Whisper small 0, 6 and 19; the smaller version 1, 13 and 39, so small was chosen |
+| Silence | No words made up; the microphone closes after 8 s |
+| Interrupting, four ways | Silent within 0.01 s, and nothing more is said |
+| A spoken "Yes, approve it" while a card is showing | Card still waiting, file not made |
+| With Inkling: "What is 15% of 2400?" | "It's 360.", on screen and aloud |
+| First word after the question, model just woken | Typed 5 to 7 s, spoken 8 to 11 s. The model thinks for a different time on every run. The very first spoken question of all took 25 s |
+| First sound after the first word | 3 to 3.5 s: starting Kokoro and preparing the first sentence |
+| Memory | Voice 370 MB, Whisper 500 MB for half a second. macOS reported memory as short in 8 of 8 spoken tests and 0 of 3 typed ones |
+| Voice process | Gone after 30 idle seconds, and at once when voice is switched off |
+
+### Found on the way
+
+- Version 2 of `sherpa-onnx` left out words it did not know and all numbers ("360"), without an error. Version 1.13.8 says them.
+- A longer hint to the model made it think 2 s longer on average. The short one (6 answers each) costs nothing measurable.
+- `sherpa-onnx` contains eSpeak NG, which has the GPL-3 licence. Wisp only installs it and does not pass it on; that matters if Wisp is ever packaged as an app.
+
 ## 26 December 2026 · Leaf Cyclone, Flame Dash and Aqua Glide
 
 The coloured streaks behind the creature are gone. It now travels inside its element, with body, limbs, element and berry on one timeline: look and crouch, the element gathers, push off, travel, burst out and catch, land, enjoy. See [companion-travel.gif](companion-travel.gif).
