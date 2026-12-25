@@ -23,7 +23,7 @@ ASK = "Allow the microphone for the app that started Wisp in System Settings, Pr
 
 
 VOICES = {"Heart": 3, "Bella": 2, "Emma": 21, "Puck": 18, "Michael": 16, "George": 26}  # Kokoro's numbers for them
-OWN = {"tumbri": "Heart", "pyrel": "Puck", "aqualin": "Emma"}  # each creature's own voice
+OWN = {"tumbri": "Heart", "pyrel": "Puck", "aqualin": "Emma"}  # each creature's own voice, unless another is chosen
 
 
 class Voice:
@@ -35,8 +35,12 @@ class Voice:
         self._lock = threading.Lock()
 
     def listen(self):
-        """Open the microphone. The first time, macOS asks the user whether it may."""
+        """Open the microphone. It closes when the user has finished speaking. The first time, macOS asks whether it may."""
         may_listen(lambda allowed: self._order("listen") if allowed else self._on_event("problem", {"text": ASK}))
+
+    def hold(self):
+        """The button is being held: do not stop at a pause."""
+        self._order("hold", start=False)
 
     def finish(self):
         self._order("finish", start=False)

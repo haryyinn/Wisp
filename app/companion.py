@@ -55,7 +55,7 @@ class Companion:
         self._settings = {**DEFAULTS, **saved}
         if not self.chosen:
             self._settings["creature"] = DEFAULTS["creature"]
-        self._status = "asleep"
+        self._status, self._voice = "asleep", None
         self._panel = None
         self._bubble_height = SHORTEST
         self._grip = None  # where the creature is being held while it is dragged
@@ -101,6 +101,17 @@ class Companion:
         if status in STATUSES and status != self._status:
             self._status = status
             self._on_main(self._show_status)
+
+    def hear(self, voice):
+        """Whether it is "listening" or "speaking" right now, or None. This shows on top of the real status, never instead of it."""
+        if voice in (None, "listening", "speaking") and voice != self._voice:
+            self._voice = voice
+            self._on_main(self._show_voice)
+
+    def _show_voice(self):
+        self._stay_up()
+        self._draw(f"document.body.dataset.voice = '{self._voice or ''}'")
+        self._show_status()
 
     def play(self, act):
         """Show a reaction, for the buttons in Settings."""
@@ -225,7 +236,7 @@ class Companion:
 
     def _looks(self):
         """What it shows: what the assistant is doing, except that it stays up for a while after being touched."""
-        if self._status == "asleep" and (self._bubble.isVisible() or time.monotonic() < self._awake_until):
+        if self._status == "asleep" and (self._voice or self._bubble.isVisible() or time.monotonic() < self._awake_until):
             return "ready"
         return self._status
 

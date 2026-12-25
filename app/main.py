@@ -18,7 +18,7 @@ import store
 import tools
 from companion import Companion
 from model import EFFORT, Model, ModelError
-from voice import OWN, Reader, Voice
+from voice import OWN, VOICES, Reader, Voice
 
 PAGE = Path(__file__).resolve().parent / "ui" / "index.html"
 THEMES = {"system": None, "light": AppKit.NSAppearanceNameAqua, "dark": AppKit.NSAppearanceNameDarkAqua}
@@ -36,6 +36,7 @@ class Api:
         self._companion = None
         self._model = Model(self._set_status)
         self._voice, self._small_asked = Voice(self._voice_news), False
+        self._continuing = False  # whether the microphone opened by itself after a spoken answer
 
     def status(self):
         return self._status
@@ -94,8 +95,11 @@ class Api:
         self._voice.hush()
         if self._answering.locked():
             self.stop()
-        self._small_asked = small is True
+        self._small_asked, self._continuing = small is True, False
         self._voice.listen()
+
+    def hold_listening(self):
+        self._voice.hold()
 
     def finish_listening(self):
         self._voice.finish()
@@ -105,6 +109,13 @@ class Api:
 
     def _voice_news(self, event, details):
         """What was said goes to the page that asked, which sends it like a typed message. A card can only be clicked."""
+        if event == "said" and store.settings()["hands_free"] == "on" and not self._answering.locked():
+            self._continuing = True
+            self._voice.listen()  # the user's turn again
+        if event == "heard" and not details["text"] and self._continuing:
+            event = "cancelled"  # nothing more to say, so the conversation is over
+        if self._companion and event != "level":
+            self._companion.hear(event if event in ("listening", "speaking") else None)
         if self._doing != "waiting" or event not in ("listening", "level", "heard"):
             self._send_to_page("voice", event=event, small=self._small_asked, **details)
 
@@ -116,9 +127,20 @@ class Api:
         chosen = store.settings()
         if chosen["voice"] != "on" or chosen["speak"] != "on":
             return None
-        own = OWN[store.companion().get("creature", "tumbri")]
-        self._voice.say("", own)  # get ready while the model thinks
-        return Reader(lambda sentence: self._voice.say(sentence, own))
+        speaker = self._speaker()
+        self._voice.say("", speaker)  # get ready while the model thinks
+        return Reader(lambda sentence: self._voice.say(sentence, speaker))
+
+    def _speaker(self):
+        chosen = store.settings()["speaker"]
+        return chosen if chosen in VOICES else OWN[store.companion().get("creature", "tumbri")]
+
+    def try_voice(self):
+        """Let the user hear the chosen voice."""
+        if not self._answering.locked():
+            self._voice.hush()
+            self._voice.say(f"Hi, I'm {agent.name()}. This is how I sound.", self._speaker())
+            self._voice.end()
 
     def send(self, chat_id, text, mode, aloud=False):
         """Save the message and start answering. The answer arrives through receive() in app.js, and is also spoken if the user spoke."""
@@ -169,11 +191,11 @@ class Api:
         finally:
             if text:
                 store.add_message(chat_id, "assistant", text)
-            if reader and not self._model.cancelled.is_set():
-                reader.finish()
-                self._voice.end()
             self._now(None)
             self._answering.release()
+        if reader and not self._model.cancelled.is_set():
+            reader.add(f"\n{error or ''}\n")
+            self._voice.end()
         self._send_to_page("done", chat_id=chat_id, error=error)
 
     def activity(self):
@@ -210,7 +232,7 @@ class Api:
 
     def settings(self):
         tones = {tone: label for tone, (label, _) in agent.TONES.items()}
-        return {**store.settings(), "name": agent.name(), "creature": store.companion().get("creature"), "tones": tones}
+        return {**store.settings(), "name": agent.name(), "creature": store.companion().get("creature"), "tones": tones, "voices": list(VOICES)}
 
     def change_theme(self, theme):
         if theme in THEMES:
@@ -221,9 +243,11 @@ class Api:
         store.save_setting("internet", "on" if on is True else "off")
         self._send_to_page("settings")
 
-    def change_voice(self, name, on):
-        if name in ("voice", "speak"):
-            store.save_setting(name, "on" if on is True else "off")
+    def change_voice(self, name, value):
+        if name == "speaker" and (value == "own" or value in VOICES):
+            store.save_setting(name, value)
+        if name in ("voice", "speak", "hands_free"):
+            store.save_setting(name, "on" if value is True else "off")
         if store.settings()["voice"] != "on":
             self._voice.quit()
         self._send_to_page("settings")
@@ -253,6 +277,9 @@ class Api:
         self._window.show()
 
     def close_small(self):
+        if self._small_asked:  # do not listen or talk on without a window
+            self._voice.cancel()
+            self._voice.hush()
         self._companion.close_small()
 
     def fit_small(self, height):

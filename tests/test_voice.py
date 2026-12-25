@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -98,6 +99,45 @@ class Talking(unittest.TestCase):
         self.voice.end.assert_not_called()
         self.api.stop()
         self.voice.hush.assert_called()
+
+    def test_it_listens_again_only_if_the_user_wants_that_and_stops_when_nothing_is_said(self):
+        self.api._voice_news("said", {})
+        self.voice.listen.assert_not_called()
+        self.api.change_voice("hands_free", True)
+        self.api._voice_news("hushed", {})  # interrupted, not finished
+        self.voice.listen.assert_not_called()
+        self.api._voice_news("said", {})
+        self.voice.listen.assert_called_once()
+        self.api._voice_news("heard", {"text": ""})
+        self.assertIn('"event": "cancelled"', self.told()[-1])
+        self.voice.listen.assert_called_once()
+        self.api.listen()
+        self.api._voice_news("heard", {"text": ""})
+        self.assertIn('"event": "heard"', self.told()[-1])  # this time the user pressed the button, so say that nothing was heard
+
+    def test_the_creature_shows_what_the_voice_really_does(self):
+        self.api._companion = MagicMock()
+        for event in ("listening", "level", "hearing", "heard", "speaking", "said", "speaking", "hushed", "listening", "cancelled"):
+            self.api._voice_news(event, {"text": "", "value": 0})
+        shown = [call.args[0] for call in self.api._companion.hear.call_args_list]
+        self.assertEqual(shown, ["listening", None, None, "speaking", None, "speaking", None, "listening", None])
+        self.api._companion.react.assert_not_called()  # the real status is not touched
+
+    def test_only_known_voices_can_be_chosen(self):
+        self.assertEqual(self.api._speaker(), "Heart")
+        store.save_companion("creature", "pyrel")
+        self.assertEqual(self.api._speaker(), "Puck")
+        self.api.change_voice("speaker", "Emma")
+        self.api.change_voice("speaker", "nobody")
+        self.assertEqual(self.api._speaker(), "Emma")
+
+    def test_closing_the_small_chat_ends_its_conversation(self):
+        self.api._companion = MagicMock()
+        self.api.close_small()
+        self.voice.cancel.assert_not_called()  # the main window is listening, not this one
+        self.api.listen(True)
+        self.api.close_small()
+        self.voice.cancel.assert_called_once()
 
     def test_the_model_is_told_it_is_heard_but_the_saved_chat_is_the_same(self):
         model, saved = MagicMock(), [{"role": "user", "content": "What is the plan?"}]
@@ -199,6 +239,29 @@ class Hearing(unittest.TestCase):
             self.ear.finish()
             self.assertEqual(self.until("heard"), {"text": ""})
         write_down.assert_not_called()
+
+    def closes_after(self, *parts, held=False):
+        """Seconds of sound it listened to before it closed the microphone by itself, or None if it did not."""
+        sound = array.array("h", [level for seconds, level in parts for _ in range(int(seconds * speech.RATE))])
+        looked, closed, ready = [], [], threading.Event()
+        detector = MagicMock(accept_waveform=looked.append, is_speech_detected=lambda: max(looked[-1]) > 0.1)
+        tell = lambda event, **_: event == "hearing" and closed.append(round(len(looked) * speech.BLOCK / speech.RATE, 1))
+        with patch.object(speech, "tell", tell), patch.object(Microphone, "sound", sound), patch.object(speech, "silero", lambda: ready.wait() and detector), patch.object(speech, "write_down", return_value="Hi"):
+            self.ear.listen()
+            if held:
+                self.ear.hold()
+            ready.set()
+            time.sleep(0.4)
+            self.ear.cancel()
+        return closed[0] if closed else None
+
+    def test_it_closes_when_the_question_is_complete(self):
+        loud, quiet = 9000, 0
+        self.assertEqual(self.closes_after((1, quiet), (2, loud), (3, quiet)), 4.1)
+        self.assertEqual(self.closes_after((1, loud), (0.9, quiet), (1, loud), (3, quiet)), 4.0)  # a short pause is not the end
+        self.assertEqual(self.closes_after((20, quiet)), 8.0)
+        self.assertIsNone(self.closes_after((1, loud), (3, quiet), held=True))
+        self.assertAlmostEqual(self.closes_after((70, loud), held=True), 60, delta=0.1)
 
     def test_a_cancelled_question_is_forgotten(self):
         self.ear.listen()

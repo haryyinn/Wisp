@@ -25,6 +25,8 @@ RATE = 16000  # samples a second, as Whisper and Silero expect
 BLOCK = 512  # samples Silero looks at together, 0.03 s
 AROUND = int(0.4 * RATE)  # kept before the first and after the last word
 LONGEST = 60 * RATE  # one question may last a minute
+PAUSE = int(1.1 * RATE)  # this much silence after speaking means the question is complete
+PATIENCE = 8 * RATE  # with no speech at all for this long, the microphone closes
 IDLE_SECONDS = 30  # then this process ends and its 600 MB are free again
 
 _telling = threading.Lock()
@@ -41,12 +43,14 @@ class Ear:
     def __init__(self):
         self._mic = None
         self._turn = 0  # which question this is, so that a cancelled one is never answered
+        self._held = False  # while the button is held it waits, otherwise it notices by itself when the question is complete
 
     def busy(self):
         return self._mic is not None
 
     def listen(self):
         self.cancel()
+        self._held = False
         sound = array.array("h")
         self._mic = sounddevice.RawInputStream(
             samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK, callback=lambda block, *_: sound.frombytes(bytes(block))
@@ -54,6 +58,9 @@ class Ear:
         self._mic.start()
         tell("listening")
         threading.Thread(target=self._hear, args=(self._turn, sound), daemon=True).start()
+
+    def hold(self):
+        self._held = True
 
     def finish(self):
         """Close the microphone. What was said is then written down."""
@@ -86,7 +93,8 @@ class Ear:
                 words = (words or (at,))[0], at
             if self._mic and at % (3 * BLOCK) == 0:
                 tell("level", value=round(min(max(map(abs, block)) / 12000, 1), 2))
-            if at > LONGEST:
+            silent = at - words[1] > PAUSE if words else at > PATIENCE
+            if at > LONGEST or silent and not self._held:
                 self.finish()
         text = ""
         if turn == self._turn and words:  # Whisper makes words up when there are none, so it only gets speech
@@ -114,14 +122,14 @@ class Mouth:
 
     def end(self):
         """That was the last sentence. Tells when all of it has been heard."""
-        self._sentences.put((self._turn, None, "quiet"))
+        self._sentences.put((self._turn, None, "said"))
 
     def hush(self):
         with self._changing:
             self._turn += 1
             self._sound.clear()
         if self._loudspeaker:
-            tell("quiet")
+            tell("hushed")
             self._sentences.put((self._turn, None, None))  # close the loudspeaker
 
     def _speak(self):
@@ -209,7 +217,7 @@ def write_down(sound):
 
 def main():
     ear, mouth = Ear(), Mouth()
-    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "finish", "cancel")), (mouth, ("say", "end", "hush"))) for name in names}
+    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "hold", "finish", "cancel")), (mouth, ("say", "end", "hush"))) for name in names}
     used = [time.monotonic()]
 
     def rest():

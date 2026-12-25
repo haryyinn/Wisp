@@ -2,7 +2,7 @@
    eyes-open, eyes-closed, eyes-happy, brows, mouth-smile, mouth-small, mouth-calm, snore, scare and puff (seen only when it is startled), far-legs and near-legs,
    and for berries: treat (the berry it holds), front-leg (the leg it lifts), paw (the same leg, lifted) and whirl (the leaves, flames or water it travels in).
    spark holds the small leaves, embers or bubbles it gives off, and data-type on the drawing says which kind it is: grass, fire or water.
-   companion.py loads this file. On <body> it sets data-status to what the assistant is really doing, data-act to a short reaction, and noticed while the pointer is over it. */
+   companion.py loads this file. On <body> it sets data-status to what the assistant is really doing, data-voice to listening or speaking, data-act to a short reaction, and noticed while the pointer is over it. */
 
 html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; user-select: none; }
 .left svg, .left .snore { scale: -1 1; transform-box: fill-box; transform-origin: center; } /* it turns to face a berry on its left */
@@ -54,6 +54,11 @@ svg { display: block; width: 100%; height: 100%; }
 .spark g > * { opacity: 0; transform-box: fill-box; transform-origin: center; }
 :is([data-status="thinking"], [data-status="writing"], [data-status="working"]) .spark g > * { animation: var(--give-off) 4s steps(8) calc(var(--n) * -1s) infinite; }
 [data-act="hop"] .spark g > * { animation: var(--give-off) 0.9s ease-out; }
+
+/* It listens with its ears up and its head tilted, and its mouth moves while it speaks. The status shows through, and an approval card always comes first */
+:is([data-voice="listening"], [data-voice="speaking"]):not([data-status="waiting"]) { .glow { opacity: 1; } .mouth-small, .mouth-calm { opacity: 0; } .mouth-smile { opacity: 1; transform-box: fill-box; transform-origin: top; } }
+[data-voice="listening"]:not([data-status="waiting"]) { .near-ear { rotate: 15deg; } .far-ear { rotate: -13deg; } .head { rotate: -9deg; translate: 0 -10px; } .eyes-open { translate: 5px -5px; } .mouth-smile { scale: 1 0.55; } .tail { animation: swish 1.6s steps(6) infinite; } }
+[data-voice="speaking"]:not([data-status="waiting"]) { .mouth-smile { animation: talk 0.72s steps(1) infinite; } .head { animation: chat 1.44s steps(6) infinite; } }
 
 /* The pointer is over it: it perks up, or its ears twitch in its sleep */
 .noticed:not([data-status="asleep"]) { .near-ear { rotate: 9deg; } .far-ear { rotate: -7deg; } .head { rotate: -4deg; translate: 0 -8px; } .eyes-open { translate: 4px -4px; } .glow { opacity: 1; } }
@@ -129,6 +134,8 @@ svg { display: block; width: 100%; height: 100%; }
 @keyframes pulse { 0%, 100% { opacity: var(--low, 0.4); } 50% { opacity: 0.95; } }
 @keyframes hop { 15% { scale: 1.05 0.92; translate: 0 0; } 45% { scale: 0.98 1.03; translate: 0 -46px; } 75% { scale: 1.04 0.95; translate: 0 0; } }
 @keyframes nuzzle { 0%, 100% { rotate: 4deg; translate: 0 6px; } 50% { rotate: -6deg; translate: 6px -4px; } }
+@keyframes talk { 0%, 62% { scale: 1; } 16% { scale: 1 0.3; } 32% { scale: 0.92 0.8; } 48% { scale: 1 0.4; } 80% { scale: 0.96 0.25; } }
+@keyframes chat { 0%, 100% { rotate: 0deg; } 35% { rotate: -3deg; } 70% { rotate: 2deg; } }
 @keyframes wag { from { rotate: -5deg; } to { rotate: 9deg; } }
 @keyframes float { 0% { opacity: 0; translate: 0 50px; scale: 0.5; } 30% { opacity: 1; scale: 1; } 100% { opacity: 0; translate: 10px -40px; scale: 1; } }
 @keyframes stare { 0%, 40% { scale: 1.25; } 46% { scale: 1 0.1; } 52%, 62% { scale: 1.1; } 68% { scale: 1 0.1; } 75%, 100% { scale: 1; } }

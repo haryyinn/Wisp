@@ -265,7 +265,7 @@ function notify(text) {
 
 let talking = ""; // "", then "Listening" while the microphone is on, then "Writing it down"
 let speaking = false;
-let pressed = 0;  // when the microphone button went down, to tell holding from clicking
+let holding;      // held down, not just clicked: undefined, or a timer, or true
 
 function startTalking() {
   if (live?.card) return notify("Answer the card first. It needs a click.");
@@ -280,11 +280,11 @@ function hear({ event, text, value }) {
     find("level").style.setProperty("--loud", value);
     return;
   }
-  if (event === "speaking" || event === "quiet" || event === "off") {
+  if (["speaking", "said", "hushed", "off"].includes(event)) {
     speaking = event === "speaking";
     find("quiet").hidden = !speaking;
   }
-  if (event === "speaking" || event === "quiet") return;
+  if (["speaking", "said", "hushed"].includes(event)) return;
   talking = { listening: "Listening", hearing: "Writing it down" }[event] || "";
   find("listening").hidden = !talking;
   find("listening-text").textContent = talking;
@@ -301,17 +301,21 @@ function hear({ event, text, value }) {
 
 find("talk").onpointerdown = () => {
   if (talking === "Listening") return api.finish_listening();
-  pressed = Date.now();
   startTalking();
+  holding = setTimeout(() => { holding = true; api.hold_listening(); }, 400);
 };
 window.addEventListener("pointerup", () => {
-  if (pressed && Date.now() - pressed > 500) api.finish_listening(); // it was held
-  pressed = 0;
+  if (holding === true) api.finish_listening();
+  clearTimeout(holding);
+  holding = undefined;
 });
 find("talk").onclick = (event) => { if (!event.detail) talking === "Listening" ? api.finish_listening() : startTalking(); }; // the keyboard
 find("stop-listening").onclick = () => api.stop_listening();
 find("quiet").onclick = () => api.hush();
-for (const name of ["voice", "speak"]) find(name).onchange = (event) => api.change_voice(name, event.target.checked);
+for (const name of ["voice", "speak", "hands_free"]) find(name).onchange = (event) => api.change_voice(name, event.target.checked);
+
+find("speaker").onchange = (event) => api.change_voice("speaker", event.target.value);
+find("try-voice").onclick = () => api.try_voice();
 
 // ---------- Folders ----------
 
@@ -358,7 +362,10 @@ function choice(name, value, label, checked) {
 }
 
 async function showSettings() {
-  const { theme, tone, tones, internet, voice, speak, ...chosen } = await api.settings();
+  const { theme, tone, tones, internet, voice, speak, hands_free, speaker, voices, ...chosen } = await api.settings();
+  find("hands_free").checked = hands_free === "on";
+  find("speaker").replaceChildren(new Option("The character's own", "own"), ...voices.map((name) => new Option(name, name)));
+  find("speaker").value = speaker;
   find("voice").checked = voice === "on";
   find("speak").checked = speak === "on";
   find("internet").checked = internet === "on";
