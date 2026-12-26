@@ -162,8 +162,33 @@ class Plans(unittest.TestCase):
         tomorrow = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
         self.assertEqual(plans.understand("tomorrow"), (tomorrow, False))
         self.assertEqual(plans.understand("tomorrow at 5pm"), (tomorrow.replace(hour=17), True))
+        for words, hour in (("tomorrow 6 in the evening", 18), ("tomorrow at 10 at night", 22), ("7 tomorrow evening", 19), ("tomorrow at 7 in the morning", 7), ("tomorrow at half past 6", (18, 30)), ("tomorrow 3in the afternoon", 15), ("tomorrow at quarter to 7 in the evening", (18, 45)), ("tomorrow evening at 6", 18), ("tomorrow from 5 to 7 in the evening", 17)):
+            hour, minute = hour if isinstance(hour, tuple) else (hour, 0)
+            self.assertEqual(plans.understand(words), (tomorrow.replace(hour=hour, minute=minute), True), words)
+        self.assertEqual(plans._soon(tomorrow.replace(hour=18), True), ", tomorrow at 18:00")
+        self.assertEqual(plans.understand("the day after tomorrow at 5pm"), (tomorrow.replace(hour=17) + timedelta(days=1), True))
+        with patch.object(plans, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = now
+            self.assertEqual(plans._plain_hour(plans.re.search(plans.HOUR + r"()( tonight)", "8 tonight")).split()[1:], ["pm"])
         self.assertRaises(ValueError, plans.understand, "sometime")
         self.assertRaises(ValueError, plans.understand, "1 January 2020 at 5pm")
+
+    def test_a_day_or_time_that_the_model_dropped_is_asked_for_again(self):
+        asked = "Put a study session in my calendar for the day after tomorrow from 5 to 7 pm."
+        for when, fine in (("tomorrow", False), ("day after tomorrow", False), ("day after tomorrow from 5 to 7 pm", True)):
+            step = tools.run("add_event", json.dumps({"title": "study", "when": when, "minutes": "120"}), asked, lambda card: True, [{"role": "user", "content": asked}])
+            self.assertEqual(step["title"].startswith("Added study to the calendar"), fine, step)
+        self.assertEqual(len(self.mac.events), 1)
+        self.assertIsNone(plans.left_out("remind me tomorrow about the 5 pm call", "tomorrow", "the 5 pm call"))
+
+    def test_a_tool_that_is_only_written_down_is_never_said_and_really_used(self):
+        for pieces, expected in ((["agenda", " when: tomorrow"], ["You are free."]), (["agenda"], ["agenda"]), (["Weather", " is fine"], ["Weather", " is fine"]), (["click here to start, that is what I would do in your place, honestly"], None)):
+            answers = [[("text", piece) for piece in pieces], [("tool", {"name": "calculate", "arguments": json.dumps({"expression": "1+1"})})], [("text", "You are free.")]]
+            model = MagicMock()
+            model.cancelled.is_set.return_value = False
+            model.reply.side_effect = lambda *_: iter(answers.pop(0))
+            news = [piece for kind, piece in agent.answer(model, [{"role": "user", "content": "Am I free tomorrow?"}], "quick", None) if kind == "text"]
+            self.assertEqual(news, expected or pieces)
 
     def test_plans_are_private_so_a_search_that_could_carry_them_asks_first(self):
         chat = [{"role": "user", "content": "what is on today"}, {"role": "step", "content": json.dumps(self.ask("agenda", when="today"))}]

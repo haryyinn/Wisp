@@ -219,6 +219,17 @@ class Actions(TemporaryHome):
         self.ask("run_command", False, command="echo safe\u202e")
         self.assertIn("hidden character 202e", self.cards[-1]["detail"])
 
+    def test_a_guessed_folder_is_put_right_before_anything_happens(self):
+        for folder in ("Documents", "Downloads"):
+            (self.allowed / folder).mkdir()
+        real, guess = self.allowed / "Downloads" / "old-draft.txt", str(self.allowed / "Documents" / "old-draft.txt")
+        real.write_text("x")
+        self.assertEqual(tools._really(guess, "Throw away old-draft.txt."), str(real.resolve()))
+        self.assertEqual(tools._really(guess, "Throw away old-draft.txt in Documents"), guess)  # the user named that folder
+        self.assertEqual(tools._really(guess, "Clean up my files"), guess)  # the user never named this file
+        (self.allowed / "old-draft.txt").write_text("y")
+        self.assertEqual(tools._really(guess, "Throw away old-draft.txt."), guess)  # two of them, so no guessing
+
     def test_refused_without_asking(self):
         outside, a = str(self.home / "Private" / "x.txt"), str(self.allowed / "a.txt")
         for tool, inputs in (

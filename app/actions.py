@@ -15,8 +15,10 @@ import threading
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlsplit
 
+import apps
 import hands
 import plans
+import routines
 import safety
 import store
 
@@ -309,7 +311,7 @@ def _count(paths):
 
 
 def _planned(add):
-    """The same card for everything in plans.py and hands.py."""
+    """The same card for everything in plans.py, hands.py, apps.py and routines.py."""
 
     def action(**inputs):
         *words, do = add(**inputs)
@@ -318,5 +320,5 @@ def _planned(add):
     return action
 
 
-ACTIONS = {add.__name__: _planned(add) for add in (plans.add_task, plans.finish_task, plans.add_event, hands.new_note, hands.add_to_note, hands.read_note, hands.read_screen, hands.click, hands.type_text)}
+ACTIONS = {add.__name__: _planned(add) for add in (plans.add_task, plans.finish_task, plans.add_event, hands.new_note, hands.add_to_note, hands.read_note, hands.read_screen, hands.click, hands.type_text, apps.close_app, routines.add_routine, routines.remove_routine)}
 ACTIONS |= {action.__name__: action for action in (open_app, open_website, open_mail, ask_chatgpt, write_file, add_to_file, move_files, rename_file, trash_files, run_command)}

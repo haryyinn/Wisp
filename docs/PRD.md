@@ -1,6 +1,6 @@
 # Wisp: Product Requirements Document
 
-Version 2.7 · 26 December 2026 · Status: milestones 3 and 4 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
+Version 2.8 · 27 December 2026 · Status: milestones 3, 4 and 5 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
 
 It was called Thalapathy until 26 December 2026.
 
@@ -144,11 +144,11 @@ Qwen was skipped at your request. Six setups were compared. The best keeps every
 - It picks a tool, does it, and says what it did. It shows a card first only when section 6 says so.
 - The result appears in the chat and is saved in an activity log.
 
-**C. Routines**
+**C. Routines** (built 27 December)
 - A routine is a saved instruction with an optional time, for example "every weekday at 9:00, list new files in Downloads".
-- Run it with one click or on schedule.
-- Scheduled routines run only while Wisp is running and the Mac is awake. Closing the window keeps it running; Quit stops it.
-- Any step needing approval waits for you, apart from low-risk jobs you have switched to automatic.
+- You add one by saying it. Settings, By itself, lists them. It runs at its time, or up to an hour late, and never in the middle of something else.
+- Scheduled routines run only while Wisp is running and the Mac is awake. Closing the window keeps it running; Quit or "go to sleep" stops it.
+- Only your own words can make a routine, so a file or web page cannot plant one. Any step needing approval waits for you.
 
 **D. Find and open files by description**
 
@@ -178,9 +178,9 @@ There is no live link. We found no official way for another app to read a person
 - Claude's help page does not say whether projects or memory are included, and it leaves out files you uploaded.
 - Work or team accounts may need an administrator to allow exports.
 
-**F. Morning briefing**
+**F. Morning briefing** (built 27 December, without the mail part, which is milestone 6)
 
-Wisp starts when you log in and keeps running quietly when its window is closed. The first time you open your Mac each day, it prepares one card, and you untick anything you do not want before pressing **Do selected**.
+Wisp can start when you log in (off until you switch it on in Settings) and keeps running quietly when its window is closed. The first time you use your Mac each day, from 5 in the morning, it says what is on and what is still to do, and offers to close unused apps on one card. You untick what you want to keep and click **Close ticked**. It is put together without the model, so it needs no extra memory. The picture shows the full idea, including mail.
 
 ```
 ┌ Good morning ────────────────────────────────────────┐
@@ -197,7 +197,7 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 
 **Closing unused apps**
 - macOS gives no simple "last used" time for each app, so Wisp notes when you switch between apps while it is running. It stores app names and times only, never window contents.
-- During the day, an app is suggested after 2 hours unused. After a restart, it suggests apps that reopened but that you have not used for 3 days, so this needs a few days of history first. You can keep a "never close" list.
+- "Close the apps I'm not using" closes those unused for 2 hours, counted only while Wisp was open. The briefing offers those unused for a day (first planned: 3 days), so it needs a day of history. Apps that play sound are left out, and so is your "Never offer to close" list.
 - It quits apps the normal way, so an app with unsaved work can still ask you to save. It never force quits.
 
 **G. Tasks, reminders and calendar**
@@ -207,7 +207,7 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 - "Remember that..." saves a fact about you. You can view, edit and delete everything it remembers.
 
 - Dates are worked out by macOS from your own words ("tomorrow 5pm"), not by the model, and the card shows the full date.
-- Built on 26 December: tasks, events, "what's on", ticking off, and "remember that…", which adds to "Anything else I should know?" in Settings. Coming back in a briefing is milestone 5; until then, unfinished tasks come back whenever you ask about your day.
+- Built on 26 December: tasks, events, "what's on", ticking off, and "remember that…", which adds to "Anything else I should know?" in Settings. Since 27 December unfinished tasks come back in the briefing, and whenever you ask about your day.
 
 **Websites and opening mail** (built 26 December)
 - Opens a website or a search on YouTube, Google, Maps, Wikipedia or GitHub in your browser. An unknown name is looked up on Google, never guessed.
@@ -264,9 +264,11 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 | `agenda` | Reads your reminders and calendars | No |
 | `new_note`, `add_to_note`, `read_note` | Writes, adds to or reads a note in the Notes app, through macOS Accessibility. Never deletes, replaces or shares | No |
 | `remember` | Saves a fact. Works only when your own message asks for it, so a web page cannot plant one | No |
-| `quit_app` | Quits an app the normal way (milestone 5, with the morning briefing) | Yes, or automatic |
+| `close_app` | Asks apps to quit the normal way, by name, unused or all. Never forces one, and never Wisp or Finder | Only if you did not name it yourself, and for the briefing's own idea |
+| `open_apps` | Which apps are open. Only for "which apps are open?", not a tool of the model | No |
+| `add_routine`, `remove_routine` | Saves or removes a routine | `add_routine` only if the words are not all yours |
 | `sort_mail` | Moves messages between mail folders | Yes, always |
-| `run_command` | Runs a Terminal command inside a sandbox | Yes, every time |
+| `run_command` | Runs a Terminal command inside a sandbox: no internet, no other apps, and nothing can be deleted or changed | Since 26 December only for ideas that are not yours |
 
 ### Not in version 1
 
@@ -287,8 +289,7 @@ The main risk is the model running something harmful, by mistake or because a fi
 
 | Layer | Rule |
 |---|---|
-| Approval | A card is needed when the chat contains a file, web page, web search or calendar, and the details of the action are not in your own words. Opening an app, tasks and events are left out, because they send nothing away and are easily undone. With "Ask me before every action" on, everything needs one. A card shows the exact action, covers only that, and takes only a click. The briefing card lists every action, and only ticked ones run |
-| Automatic mode | Off by default. Can be switched on for three jobs only: quitting unused apps, adding tasks, and adding events to its own calendar |
+| Approval | A card is needed when the chat contains a file, web page, web search or calendar, and the details of the action are not in your own words. Opening an app, tasks and events are left out, because they send nothing away and are easily undone. With "Ask me before every action" on, everything needs one. A card shows the exact action, covers only that, and takes only a click. The briefing card lists every app it would close, and only ticked ones are closed, once, by a click |
 | Mail reading | An email could contain hidden instructions. Since 26 December `read_mail` puts a mail into the chat, marked as information. After that, anything you did not say yourself needs a card, and so does a web search with words from the mail. The scripts can only read. Sorting (milestone 6) will use a step without tools |
 | Mac app control | Uses fixed scripts we write for Mail, Calendar and Reminders. The model fills in values and never writes the script |
 | Clicking and typing | `hands.py` clicks only what you named; everything else needs a card. Terminals, password apps, System Settings, Shortcuts and Wisp itself are off limits, and so are the Apple menu and the menu with Quit in it. Of a browser it reads only the open page, not the names of the other tabs |
@@ -438,10 +439,10 @@ wisp/
 │   ├── board.py       the whiteboard
 │   ├── web.py         searches the web and reads pages
 │   ├── actions.py     the tools that change something, and their cards
-│   ├── mac.py         Mail, open apps
+│   ├── apps.py        open apps, when they were last used, closing them
 │   ├── safety.py      permissions, folder checks, sandbox
 │   ├── history.py     imports Claude and ChatGPT exports
-│   ├── routines.py    scheduled tasks and the morning briefing
+│   ├── routines.py    routines, the morning briefing, opening at login
 │   ├── store.py       reads and writes the database
 │   ├── companion.py   the creature's window, mouse, position and size
 │   ├── berry.py       the berry in the menu bar and its flight
@@ -495,7 +496,7 @@ Each one ends with something you can try. The next starts after you approve it.
 | C7 | Polish | Several monitors and settings |
 | V ✓ | Voice | A spoken question is answered aloud with Wi-Fi off, can be interrupted, and "yes" never approves a card |
 | 4 ✓ | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
-| 5 | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items |
+| 5 ✓ | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items. (Starting at login is built but not tried: that would have changed a setting of the user's Mac) |
 | 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing |
 | 7 | Claude and ChatGPT import | A question about an old chat is answered with the right chat named; importing twice adds no duplicates |
 | 8 | Polish | Settings and error states (the app itself is done: `make_app.py`) |
@@ -510,7 +511,7 @@ Milestones 0 to 5 already make a useful daily assistant. Mail and chat import bu
 | Compression makes it choose tools badly | Test 20 requests before building; keep the tool list short |
 | A misheard or misunderstood request does the wrong thing | It says what it did, sandbox, Trash instead of delete, no `sudo` |
 | Claude or ChatGPT changes its export format | Import shows a clear error and leaves existing data untouched |
-| Loading the model at login slows the Mac | Wait 2 minutes after login; unload the model when the briefing is done |
+| Starting at login slows the Mac | The model stays asleep: the briefing does not need it |
 | It misses or misreads an email | Sorting only moves messages, so nothing is lost; every to-do links to its email |
 | The companion becomes distracting or slows the Mac | It stays put by default, moves in a few drawn steps and rests between them; about 3% of one core at rest |
 | The project grows too complex | Section 8 rules, and the "Not in version 1" list |

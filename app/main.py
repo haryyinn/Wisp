@@ -7,15 +7,22 @@ import subprocess
 import threading
 import time
 from concurrent.futures import Future
+from datetime import datetime
 from pathlib import Path
 
 import AppKit
+import objc
+import Quartz
 import webview
 from PyObjCTools import AppHelper
 
 import actions
 import agent
+import apps
+import plans
+import routines
 import safety
+import shortcuts
 import store
 import tools
 from board import Board
@@ -28,6 +35,8 @@ THEMES = {"system": None, "light": AppKit.NSAppearanceNameAqua, "dark": AppKit.N
 FILLER = r"(?:ok|okay|no|nope|great|cool|wisp|well|so much|a lot|for now)"
 BYE = r"(?:stop|stop listening|bye|goodbye|good night|that's (?:all|it)|that is all|nothing|never ?mind|no|nope|thanks|thank you)"
 GOODBYE = re.compile(rf"\W*(?:{FILLER}\W+)*{BYE}(?:\W+(?:{FILLER}|{BYE}))*\W*", re.I)
+LOOK_EVERY = 15  # seconds between two looks at whether a routine or the briefing is due
+OFFER_AFTER = 24  # hours an app went unused before the briefing offers to close it
 SAME_TALK = 600  # seconds in which "Hey Wisp" carries on with the last conversation
 LONGEST = {"call_me": 40, "my_name": 40, "tone": 20, "extra": tools.MOST_FACTS}  # letters; the model reads these before every chat
 
@@ -45,6 +54,8 @@ class Api:
         self._voice, self._small_asked = Voice(self._voice_news), False
         self._continuing = False  # whether the microphone opened by itself after a spoken answer
         self._talking, self._talk_chat, self._talked = False, None, 0  # a conversation that began with "Hey Wisp"
+        self._hearing, self._leave = False, None  # whether the microphone follows the user, and what ends Wisp after its last words
+        self._offer, self._offered = None, []  # the briefing's list of unused apps that is on screen
 
     def status(self):
         return self._status
@@ -128,6 +139,10 @@ class Api:
 
     def _voice_news(self, event, details):
         """What was said goes to the page that asked, which sends it like a typed message. A card can only be clicked."""
+        if self._leave:
+            return self._leave() if event in ("said", "problem", "off") else None
+        if event != "level":
+            self._hearing = event == "listening"
         if event == "called":  # someone said "Hey Wisp"
             if self._doing == "waiting":
                 return self._voice.cancel()
@@ -138,8 +153,13 @@ class Api:
         if event == "heard" and self._talking and self._doing != "waiting":  # not even a spoken no answers a card
             if details["text"] and not GOODBYE.fullmatch(details["text"]):
                 return self._answer_aloud(details["text"])
-            self.end_talk()
+            if not details["text"] and self._muted():  # nothing more to say, but the answer is there to read
+                self._leave_talk()
+            else:
+                self.end_talk()
             event = "cancelled"
+        if event == "hushed" and self._talking and self._muted():  # muted in the middle of the answer
+            event = "said"
         if event == "said" and not self._answering.locked():
             if store.settings()["hands_free"] == "on":
                 self._continuing = True
@@ -215,13 +235,15 @@ class Api:
     def hush(self):
         self._voice.hush()
 
+    def _muted(self):
+        return store.settings()["speak"] != "on"
+
     def _reader(self):
         """Says an answer while it is being written, or nothing if the user does not want that."""
-        chosen = store.settings()
-        if chosen["voice"] != "on" or chosen["speak"] != "on":
+        if store.settings()["voice"] != "on" or self._muted():
             return None
         speaker = self._speaker()
-        return Reader(lambda sentence: self._voice.say(sentence, speaker))
+        return Reader(lambda sentence: self._muted() or self._voice.say(sentence, speaker))
 
     def _speaker(self):
         chosen = store.settings()["speaker"]
@@ -247,6 +269,12 @@ class Api:
             return {"error": "Type a message first."}
         if len(text.encode()) > agent.MAX_BYTES:
             return {"error": "That message is too long for the model. Try splitting it into parts."}
+        wish = shortcuts.about_wisp(text)
+        if wish == "sleep":
+            self._sleep(aloud)
+            return {"chat_id": chat_id}
+        if wish in ("mute", "unmute"):
+            self.change_voice("speak", wish == "unmute")
         if not self._answering.acquire(timeout=3 if self._model.cancelled.is_set() else 0):  # an answer that was just stopped is nearly gone
             return {"error": "Still answering. Stop the current answer first."}
         try:
@@ -256,20 +284,20 @@ class Api:
             self._now("thinking")
             if self._talking:
                 self._send_to_page("asked", chat_id=chat_id)
-            threading.Thread(target=self._answer, args=(chat_id, mode, aloud is True), daemon=True).start()
+            threading.Thread(target=self._answer, args=(chat_id, mode, aloud is True, wish == "briefing"), daemon=True).start()
         except Exception:
             self._now(None)
             self._answering.release()
             raise
         return {"chat_id": chat_id}
 
-    def _answer(self, chat_id, mode, aloud):
+    def _answer(self, chat_id, mode, aloud, briefing=False):
         text, error = "", None
         reader = self._reader() if aloud else None
         if reader:
             self._voice.warm()
         try:
-            for kind, piece in agent.answer(self._model, store.messages(chat_id), mode, lambda card: self._approve(chat_id, card, reader), aloud):
+            for kind, piece in self._briefing() if briefing else agent.answer(self._model, store.messages(chat_id), mode, lambda card: self._approve(chat_id, card, reader), aloud):
                 if reader and not self._model.cancelled.is_set():
                     reader.add(piece) if kind == "text" else reader.finish()
                 self._now("writing" if kind == "text" else "thinking")
@@ -297,13 +325,102 @@ class Api:
                 store.add_message(chat_id, "assistant", text)
             self._now(None)
             self._answering.release()
-            self.wake(chat_id)  # if it just learned something, it reads that now and not with the next question
+            if not briefing:  # that one needs no model, so do not fill the memory for it
+                self.wake(chat_id)  # if it just learned something, it reads that now and not with the next question
         if reader and not self._model.cancelled.is_set():
             reader.add(f"\n{error or ''}\n")
             self._voice.end()
         self._send_to_page("done", chat_id=chat_id, error=error)
+        if briefing and self._offered:
+            self._offer = secrets.token_hex(8)
+            self._send_to_page("offer", chat_id=chat_id, piece={"id": self._offer, "apps": self._offered})
         if self._talking and not reader and not self._model.cancelled.is_set():
             self._voice_news("said", {})  # nothing is spoken, so it is the user's turn already
+
+    def _sleep(self, aloud):
+        """“Go to sleep” ends the whole app, exactly like ⌘Q."""
+        self.stop()
+        end = lambda: AppHelper.callAfter(AppKit.NSApplication.sharedApplication().terminate_, None)
+        if aloud is True and (reader := self._reader()):
+            reader.add("Good night!\n")
+            self._leave = end
+            self._voice.end()
+            later = threading.Timer(6, end)  # whatever happens to the voice
+            later.daemon = True
+            later.start()
+        else:
+            end()
+
+    # ---------- What Wisp does by itself ----------
+
+    def _look_around(self):
+        apps.watch()
+        while self._window:
+            try:
+                apps.notice()
+                self._do_what_is_due(datetime.now())
+            except Exception as problem:  # the next look may go well
+                store.log("Could not do a routine", "", "refused", f"{type(problem).__name__}: {problem}")
+            time.sleep(LOOK_EVERY)
+
+    def _do_what_is_due(self, now):
+        """A routine at its time, and the briefing when the user first uses the Mac that day. Never while something else is going on."""
+        if self._answering.locked() or self._talking or self._hearing or not self._companion or not self._companion.chosen:
+            return
+        if what := routines.due(now):
+            self._show_beside(lambda: self._ask(None, what, "talk", aloud=True).get("chat_id"))
+        elif routines.briefing_due(now) and _someone_is_here() and self._answering.acquire(blocking=False):
+            chat_id = store.new_chat(f"Briefing for {now:%A %-d %B}")
+            self._now("thinking")
+            threading.Thread(target=self._answer, args=(chat_id, "talk", True, True), daemon=True).start()
+            self._show_beside(lambda: chat_id)
+
+    def _show_beside(self, start):
+        """Show a chat that Wisp began itself: in the bubble, or in the window if there is no creature."""
+        self._small_asked = self._companion.open_small()
+        if (chat_id := start()) and self._small_asked:
+            self._small.run_js(f"showChat({json.dumps(chat_id)})")
+        elif chat_id:
+            self._show_chat(chat_id)
+
+    def _briefing(self):
+        now = datetime.now()
+        store.save_setting("briefed", f"{now:%Y-%m-%d}")
+        unused = apps.unused(OFFER_AFTER)
+        self._offered = [{"name": app.localizedName(), "since": f"{last:%A %-d %B}"} for app, last in unused]
+        today = plans.today()
+        if today is not None:
+            title, result = plans.agenda("today")
+            yield "step", {"tool": "agenda", "arguments": json.dumps({"when": "today"}), "files": [], "decision": "not needed", "title": title, "result": result}
+        yield "text", routines.briefing(now, store.settings()["call_me"], today, unused)
+
+    def close_offered(self, offer, names):
+        """The user clicked on the briefing's list. Only apps from the list that is on screen can be closed, and only once."""
+        if not self._offer or offer != self._offer:
+            return "That list is too old. Say “good morning” for a new one."
+        self._offer = None
+        chosen = [app["name"] for app in self._offered if app["name"] in names]
+        if not chosen:
+            return "Okay, I left them open."
+        try:
+            title, result = actions.ACTIONS["close_app"](names="\n".join(chosen))[1]()
+        except ValueError as problem:
+            title = result = f"That did not work: {problem}"
+        store.log(title, "\n".join(chosen), "approved", result)
+        return f"{title}."
+
+    def change_routines(self, name, value):
+        """Settings, By itself. Returns a problem to show, or nothing."""
+        problem = None
+        if name == "login":
+            problem = routines.open_at_login(value is True)
+        elif name == "briefing":
+            store.save_setting(name, "on" if value is True else "off")
+        elif name == "keep_open":
+            store.save_setting(name, " ".join(str(value).split())[:300])
+        elif name == "remove":
+            store.save_setting("routines", json.dumps([each for each in routines.saved() if routines.describe(each) != value]))
+        return problem
 
     def activity(self):
         return store.activity()
@@ -342,7 +459,8 @@ class Api:
 
     def settings(self):
         tones = {tone: label for tone, (label, _) in agent.TONES.items()}
-        return {**store.settings(), "name": agent.name(), "creature": store.companion().get("creature"), "tones": tones, "voices": list(VOICES)}
+        by_itself = {"routines": [routines.describe(each) for each in routines.saved()], "login": routines.opens_at_login()}
+        return {**store.settings(), **by_itself, "name": agent.name(), "creature": store.companion().get("creature"), "tones": tones, "voices": list(VOICES)}
 
     def change_theme(self, theme):
         if theme in THEMES:
@@ -373,6 +491,8 @@ class Api:
             store.save_setting(name, "on" if value is True else "off")
         if store.settings()["voice"] != "on":
             self._voice.quit()
+        elif name == "speak" and value is not True:
+            self._voice.hush()
         elif name == "wake" and value is not True:
             self._voice.cancel()
         self._stand_by()
@@ -441,6 +561,7 @@ class Api:
         if not self._companion.chosen:
             self._send_to_page("choose")
         self._stand_by()
+        threading.Thread(target=self._look_around, daemon=True).start()
 
     def _quit(self):
         small, self._window, self._small = self._small, None, None
@@ -458,13 +579,49 @@ def _use_theme():
     AppKit.NSApplication.sharedApplication().setAppearance_(look and AppKit.NSAppearance.appearanceNamed_(look))
 
 
+def _someone_is_here():
+    """The Mac was touched in the last minute and is not locked."""
+    screen = Quartz.CGSessionCopyCurrentDictionary() or {}
+    idle = Quartz.CGEventSourceSecondsSinceLastEventType(Quartz.kCGEventSourceStateHIDSystemState, 0xFFFFFFFF)
+    return idle < 60 and not screen.get("CGSSessionScreenIsLocked")
+
+
+def _just_logged_in():
+    """Then only the creature appears. The window comes with a click in the Dock."""
+    return AppKit.NSProcessInfo.processInfo().systemUptime() < 300 and routines.opens_at_login()
+
+
+def _stay_open():
+    """The red button only hides the window, and a click in the Dock brings it back. ⌘Q and “go to sleep” end Wisp."""
+    from webview.platforms.cocoa import BrowserView
+
+    def windowShouldClose_(self, window):
+        window.orderOut_(None)
+        return False
+
+    def applicationShouldHandleReopen_hasVisibleWindows_(self, app, visible):
+        BrowserView.instances["master"].show()
+        return False
+
+    objc.classAddMethods(BrowserView.WindowDelegate, [objc.selector(windowShouldClose_, signature=b"Z@:@")])
+    objc.classAddMethods(BrowserView.AppDelegate, [objc.selector(applicationShouldHandleReopen_hasVisibleWindows_, signature=b"Z@:@Z")])
+
+
+def _show_logo():
+    """The Dock keeps its own copy of an app's icon, which can be an old one. So Wisp hands it the logo itself."""
+    if logo := AppKit.NSBundle.mainBundle().imageForResource_("Wisp"):
+        AppKit.NSApplication.sharedApplication().setApplicationIconImage_(logo)
+
+
 def main():
     store.setup()
     _use_theme()
+    _stay_open()
     api = Api()
     window = webview.create_window(
-        "Wisp", PAGE.as_uri(), js_api=api, width=1040, height=720, min_size=(680, 460), text_select=True
+        "Wisp", PAGE.as_uri(), js_api=api, width=1040, height=720, min_size=(680, 460), text_select=True, hidden=_just_logged_in()
     )
+    window.events.loaded += lambda: AppHelper.callAfter(_show_logo)
     small = webview.create_window("Small chat", PAGE.as_uri() + "#small", js_api=api, hidden=True, text_select=True)
     window.events.loaded += lambda: api._ready(window, small)
     window.events.closing += api._quit

@@ -39,6 +39,10 @@ CREATE TABLE IF NOT EXISTS companion (
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS apps ( -- when each app was last in front, for "close the apps I don't use"
+    name TEXT PRIMARY KEY,
+    used TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -46,7 +50,8 @@ CREATE TABLE IF NOT EXISTS settings (
 """
 
 SETTINGS = {"theme": "system", "call_me": "", "my_name": "", "tone": "friend", "extra": "", "internet": "on", "voice": "on", "wake": "on", "speak": "on", "hands_free": "on", "ask": "off", "speaker": "own",
-            "browser": "", "helper": "chatgpt", "official_mail": "", "official_mail_in": "gmail", "personal_mail": "", "personal_mail_in": "gmail"}  # until the user changes them
+            "browser": "", "helper": "chatgpt", "official_mail": "", "official_mail_in": "gmail", "personal_mail": "", "personal_mail_in": "gmail",
+            "briefing": "on", "briefed": "", "keep_open": "Finder, Claude", "routines": "[]"}  # until the user changes them
 
 
 def _run(sql, values=()):
@@ -142,6 +147,14 @@ def settings():
 
 def save_setting(name, value):
     _run("INSERT OR REPLACE INTO settings (name, value) VALUES (?, ?)", (name, value))
+
+
+def apps_used():
+    return dict(_run("SELECT name, used FROM apps")[0])
+
+
+def save_app_used(name, moment):
+    _run("INSERT OR REPLACE INTO apps (name, used) VALUES (?, ?)", (name, moment))
 
 
 def companion():

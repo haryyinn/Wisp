@@ -14,10 +14,12 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 import actions
+import apps
 import board
 import hands
 import mail
 import plans
+import routines
 import safety
 import store
 import web
@@ -34,10 +36,10 @@ def _define(name, description, /, **inputs):
 
 
 DEFINITIONS = [
-    _define("calculate", "Exact arithmetic. Use it for every calculation.", expression="for example (1200 * 0.18) / 3"),
+    _define("calculate", "Exact arithmetic. Use it for every calculation.", expression="for example (1200 * 0.18) / 3, or (5 * 12 + 8) * 2.54 for 5 feet 8 inches in cm"),
     _define(
         "find_files",
-        "Find the user's files by description, and open the match if the user asked to open it.",
+        "Find the user's own files, such as an invoice or a report, by description, and open the match if the user asked to open it.",
         query="words from the file's name or contents",
     ),
     _define("list_files", "List what is in a folder, newest first.", folder="folder name or path"),
@@ -47,12 +49,15 @@ DEFINITIONS = [
         "Look up what the user told you in earlier chats, when it is not already in this one.",
         words="the words to look for, or nothing for the latest chats",
     ),
+    _define("add_routine", "Do something by yourself again and again, such as every weekday at 9. A reminder for one day is add_task.", what="what you do each time, in the user's words, without the days and time", when="the days and time, in the user's words"),
+    _define("remove_routine", "Stop doing a routine.", what="words from the routine"),
     _define("agenda", "Look at the user's calendar and unfinished tasks.", when="today, tomorrow, this week or a date"),
     _define("add_task", "Add a task or reminder to the user's list. Not for writing a plan, which belongs in your answer.", title="what to do", when="the user's own words, such as tomorrow 5pm or in 2 hours, or nothing"),
     _define("finish_task", "Tick off a task when the user says it is done, sent, bought or finished.", title="the task"),
     _define("add_event", "Put something in the user's calendar.", title="what it is", when="the user's own words, such as friday 10am", minutes="how long, usually 60"),
     _define("remember", "Keep a lasting fact about the user, when they ask you to remember it.", fact="one short sentence, such as Their supplier is Priya."),
     _define("open_app", "Open a Mac app.", name="app name"),
+    _define("close_app", "Close open apps.", names="the names of the apps, one per line. Or the word unused, for the apps they are not using. Or all, or all except Safari"),
     _define("new_note", "Write a new note in the Mac's Notes app. Not for files, which have names like plan.txt.", title="a few words", text="what the note says"),
     _define("add_to_note", "Add text at the end of a note in the Notes app, not of a file such as plan.txt. No tool can delete, change or share a note, so if the user wants that, say you cannot do it yet.", title="the note's title", text="what to add"),
     _define("read_note", "Read a note from the Notes app.", title="the note's title"),
@@ -112,6 +117,8 @@ ONLINE = ("weather", "search_web", "read_page", "open_website", "open_mail", "as
 WRITTEN_BY_OTHERS = ("read_file", "read_page", "search_web", "agenda", "read_note", "add_to_note", "read_screen", "read_mail")
 EASY_TO_UNDO = ("open_app", "add_task", "finish_task", "add_event", "new_note", "add_to_note", "read_note", "read_screen")  # and they send nothing away
 BIG_JOB = re.compile(r"\b(chat ?gpt|gpt|claude|plans?|planner|timetable|routine|essay|code|coding|script|report|article|story|speech|assignment|presentation|research|(build|make|write|create) (me )?an? \w* ?(website|app|program))\b", re.I)
+UNUSED = re.compile(r"\b(unused|idle|unnecessary)\b|(\bnot|n.?t|\bnever)\b[^.,]{0,12}\b(us(e|ed|ing)|need(ed)?)\b", re.I)  # apps the user does not use
+NAMED_FILE = re.compile(r"\w\.(txt|md|csv|tsv|pdf|docx?|xlsx?|pptx?|jpe?g|png|heic|html|json|py)\b", re.I)
 HARMLESS = (*ONLINE, "calculate", "open_app", "draw")  # these bring nothing private into the chat
 
 
@@ -129,13 +136,19 @@ def run(name, arguments, question, approve, chat=()):
     step = {"tool": name, "arguments": arguments, "files": [], "decision": "not needed"}
     try:
         inputs = json.loads(arguments)
+        said = " ".join([message["content"] for message in chat if message["role"] == "user"][-2:]).lower()
         if name in ONLINE and store.settings()["internet"] != "on":
             raise safety.NotAllowed("The internet is switched off in Settings.")
         if name in ("read_screen", "click", "type_text"):  # another app than the one in front only if the user named it, because the model guesses
-            said = " ".join([message["content"] for message in chat if message["role"] == "user"][-2:]).lower()
             named = set(re.findall(r"\w+", inputs.get("app", "").lower())) - {"app", "browser", "web", "page", "window", "screen", "the"}
             inputs["app"] = inputs["app"] if named & set(re.findall(r"\w+", said)) and "." not in inputs["app"] else ""
-        if name == "calculate":
+        for key in ("path", "paths"):
+            if name != "write_file" and isinstance(inputs.get(key), str) and (real := "\n".join(_really(line, question) for line in inputs[key].splitlines())) != inputs[key]:
+                inputs[key] = real
+                step["arguments"] = json.dumps(inputs, ensure_ascii=False)
+        if name != "add_routine" and routines.asked_for(question):
+            step["title"] = step["result"] = "Skipped: the user wants this regularly, not once now. Use add_routine."
+        elif name == "calculate":
             step["title"], step["result"] = calculate(inputs["expression"])
         elif name == "find_files":
             step["title"], step["result"], step["files"] = find_files(inputs["query"], question)
@@ -173,8 +186,20 @@ def run(name, arguments, question, approve, chat=()):
             step["title"] = step["result"] = "Skipped: the user means what is open already. Use type_text, click or read_screen."
         elif name == "ask_chatgpt" and not BIG_JOB.search(question):  # this text leaves the Mac, so only for what the user meant to hand over
             step["title"] = step["result"] = "Skipped: this is small enough to answer yourself, without a tool."
+        elif name in ("new_note", "add_to_note") and NAMED_FILE.search(question) and not re.search(r"\bnotes?\b(?!\.\w)", question, re.I):
+            step["title"] = step["result"] = "Skipped: the user means a file, not the Notes app. Find it with find_files, then use add_to_file or write_file."
+        elif name == "new_note" and said and not re.search(r"\b(notes?|jot|down|lists?|save|keep|diary|journal)\b", said):
+            step["title"] = step["result"] = "Skipped: the user did not ask for a note. Write the text itself in your answer."
+        elif name == "open_apps":
+            step["title"] = step["result"] = f"Open now: {apps.names()}"
         elif name in actions.ACTIONS:
             step["decision"] = "refused"
+            if name in ("add_task", "add_event") and (missing := plans.left_out(question, inputs.get("when", ""), inputs["title"])):
+                raise ValueError(f"when must also have what the user said about the time: “{missing}”. Call {name} again with it")
+            if name == "add_routine":
+                inputs["when"] = routines.own_words(inputs["when"], question)
+            if name == "close_app" and re.match(r"all\b|every", inputs["names"].lower()) and UNUSED.search(question):
+                inputs["names"] = "unused"
             if name == "write_file" and _would_lose_text(safety.check(inputs["path"]), chat):
                 step = run("read_file", json.dumps({"path": inputs["path"]}), "", approve, chat)
                 step["result"] += "\n(Nothing is written yet, because you had not seen this text. Now use write_file with all of it that should stay, plus the change.)"
@@ -196,6 +221,16 @@ def run(name, arguments, question, approve, chat=()):
         if name in actions.ACTIONS:  # small models otherwise say it is done
             step["result"] = f"FAILED: {problem}. Do not say it is done. Try another way, or tell the user that it did not work."
     return step
+
+
+def _really(path, question):
+    """The model guesses folders. If nothing is there and exactly one file of that name is in the usual places, the user means that one."""
+    guess = Path(path.strip()).expanduser()
+    if not NAMED_FILE.search(guess.name) or guess.exists() or guess.name.lower() not in question.lower() or re.search(rf"\b{re.escape(guess.parent.name)}\b", question, re.I):
+        return path
+    usual = {place / guess.name for folder in safety.folders() for place in (folder, *(folder / name for name in ("Desktop", "Documents", "Downloads")))}
+    found = {place.resolve() for place in usual if place.is_file()}
+    return str(found.pop()) if len(found) == 1 else path
 
 
 # ---------- Calculator ----------
@@ -346,11 +381,23 @@ def _needs_a_click(name, inputs, chat):
     so once it has read one, anything the user did not say themself needs a click."""
     if store.settings()["ask"] == "on":
         return True
+    said = [message["content"].lower() for message in chat if message["role"] == "user"][-2:]
+    if name == "add_routine":  # later it counts as the user's own request, so it has to be one
+        return not _said(re.sub(r"\b(check|tell|show|give|say|remind|get|read)\b", "", inputs["what"], flags=re.I), chat)  # "check the weather" for "tell me the weather" is the same wish
+    if name == "close_app":
+        wanted, words = inputs["names"].lower(), set(re.findall(r"\w+", " ".join(said)))
+        if re.search(r"\bunused\b", wanted):
+            return not UNUSED.search(" ".join(said))
+        if re.match(r"all\b|every\b", wanted):
+            return not words & {"all", "every", "everything"}
+        for part in re.split(r"[,.;]|\bbut (?!not)|\band (?!not)", said[-1]):  # "don't close Notes, close Safari"
+            if re.search(r"\b(don.?t|do not|never|not|except|keep|leave)\b(?!( \w+)? (use|using|need|want))", part):
+                words -= set(re.findall(r"\w+", part))
+        return not all(words & set(re.findall(r"\w+", line)) for line in re.split(r"[\n,]", wanted) if line.strip())
     if name == "click":  # only what the user named themself, now or right before signing in
-        latest = [message["content"].lower() for message in chat if message["role"] == "user"][-2:]
         words = set(hands.button(inputs["name"]).lower().split())
-        named = lambda said: words <= set(re.findall(r"\w+", said)) and not re.search(r"\b(don.?t|do not|never|without|not)\b", said)
-        return not words or not (named(latest[-1]) or named(" ".join(latest)))
+        named = lambda text: words <= set(re.findall(r"\w+", text)) and not re.search(r"\b(don.?t|do not|never|without|not)\b", text)
+        return not words or not (named(said[-1]) or named(" ".join(said)))
     private = (*WRITTEN_BY_OTHERS, "search_chats") if name == "ask_chatgpt" else WRITTEN_BY_OTHERS  # what it is told leaves this Mac
     read = any(json.loads(message["content"])["tool"] in private for message in chat if message["role"] == "step")
     return read and name not in EASY_TO_UNDO and not _said(" ".join(_details(inputs)), chat)
@@ -476,7 +523,7 @@ def find_files(query, question):
         if found[ranked[0]][0] == len(words):  # some names match every word, so drop the weaker matches
             ranked = [path for path in ranked if found[path][0] == len(words)]
         choices = ranked[:8]
-        note = f"{len(ranked)} found. The user already sees these as buttons, so do not repeat the list:"
+        note = f"{len(ranked)} found. Name the best one or two. The user sees all of them as buttons:"
     lines = "\n".join(_describe(path) for path in choices)
     return title, f"{note}\n{lines}", [{"path": str(path), "name": path.name, "about": _about(path)} for path in choices]
 

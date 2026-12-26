@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
+import agent
 import hands
 import store
 import tools
@@ -139,6 +140,13 @@ class Notes(unittest.TestCase):
             self.assertIn("notes.txt is a file", self.use(tool, title="notes.txt", **more)["result"])
         self.allowed.return_value = True
         self.assertEqual(self.use("new_note", title="Trip", text="Print plan.pdf")["title"], "Wrote the note Trip")
+
+    def test_a_line_for_a_file_never_goes_to_the_notes_app(self):
+        for said, skipped in (("Write down in notes.txt that I have to call Anita.", True), ("Read budget.csv and put the total in a new note in Notes.", False), ("Make a note called trip", False), ("Write two lines to my teacher that I'm sick", True)):
+            step = tools.run("new_note", json.dumps({"title": "Trip", "text": "x"}), said, MagicMock(return_value=False), [{"role": "user", "content": said}])
+            self.assertEqual(step["title"].startswith("Skipped"), skipped, said)
+        file = {"tool": "new_note", "title": "Skipped: the user means a file. Use write_file."}
+        self.assertEqual([agent._unfinished("x", [file] * times) for times in (1, 2)], [True, False])
 
     def test_macos_has_to_allow_it_first(self):
         self.allowed.return_value = False

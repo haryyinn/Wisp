@@ -43,6 +43,7 @@
       <div id="listening" role="status" hidden>
         <span class="dot"></span><strong id="listening-text"></strong>
         <span id="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <button type="button" class="mute"></button>
         <button type="button" id="stop-listening">Cancel</button>
       </div>
       <div id="box">
@@ -54,6 +55,9 @@
             <label title="Slower. Best for maths and harder problems"><input type="radio" name="mode" value="think"><span>Think</span></label>
           </fieldset>
           <button type="button" id="quiet" title="Stop talking (Esc)" hidden>Quiet</button>
+          <button type="button" class="mute">
+            <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="sound" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="silence" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+          </button>
           <button type="button" id="talk" aria-label="Talk" title="Click and start talking, or hold. Click again when you are done">
             <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
           </button>
@@ -129,10 +133,20 @@
     <h3>Voice</h3>
     <div class="row"><label><input type="checkbox" id="voice"> Let me talk to Wisp</label></div>
     <div class="row"><label><input type="checkbox" id="wake"> Listen for "Hey Wisp"</label></div>
-    <div class="row"><label><input type="checkbox" id="speak"> Answer aloud when I ask aloud</label></div>
+    <div class="row"><label><input type="checkbox" id="speak"> Talk back to me when I speak</label></div>
     <div class="row"><label><input type="checkbox" id="hands_free"> Keep the conversation going: listen again after each answer</label></div>
     <div class="row"><label>Voice <select id="speaker"></select></label><button type="button" id="try-voice">Hear it</button></div>
+    <p>Turn "Talk back" off to mute me: my answers then stay on the screen. You can also click the loudspeaker, or say "mute" and "unmute". Say "go to sleep" to close me.</p>
     <p>To hear "Hey Wisp", the microphone stays on while Wisp is open, and your Mac shows an orange dot. Turn that off, and it is on only while you see "Listening". What is said is checked on this Mac, never recorded to a file and never sent anywhere. Approval cards always need a click.</p>
+
+    <h3>By itself</h3>
+    <p id="routine-problem" role="alert"></p>
+    <div class="row"><label><input type="checkbox" id="login"> Open Wisp when I log in to my Mac</label></div>
+    <div class="row"><label><input type="checkbox" id="briefing"> Give me a briefing when I first use my Mac each day</label></div>
+    <p>The briefing has today's events, what is still to do, and apps you did not use for a day. I close those only if you click. For this I keep the names of your open apps and when you last used them, on this Mac.</p>
+    <label class="field">Never offer to close <input id="keep-open" maxlength="300" autocomplete="off"></label>
+    <ul id="routine-list"></ul>
+    <p>To add a routine, tell me: "every weekday at 9, tell me what's on today".</p>
 
     <p>Your settings stay on your Mac.</p>
     <div><span></span><button id="close-settings">Done</button></div>

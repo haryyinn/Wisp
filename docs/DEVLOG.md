@@ -2,6 +2,66 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 27 December 2026 · Milestone 5: the morning briefing, routines, closing apps, mute and "go to sleep"
+
+The user asked for milestone 5, a way to mute Wisp's voice, "go to sleep" to close the app, closing open apps on command, the right logo in the Dock, and to "fine tune the model a little".
+
+### How it works
+
+- `apps.py` lists the open apps, notes when each was last in front (names and times only, on this Mac), and asks apps to quit the normal way. It never forces one, and never closes Wisp or Finder.
+- `routines.py` puts the briefing together without the model, saves routines, and can add Wisp to the login items.
+- Every 15 seconds `main._look_around` checks whether a routine or the briefing is due. It waits while a conversation, an answer or the microphone is busy.
+- The briefing's list of unused apps is a card. Only apps on the card that is showing can be closed, once, by a click (`main.close_offered`).
+- **Mute:** a loudspeaker button beside the microphone, one in the talk bubble, "mute" and "unmute", and a switch in Settings. It stops in the middle of an answer. Wisp still listens and works.
+- **"Go to sleep"** says good night and ends the app like ⌘Q. The red button now only hides the window, because routines need Wisp to stay open.
+
+### The logo in the Dock
+
+The app's own file had the right logo, and macOS gave it out correctly. The Dock showed an older copy from its own store, made before the app was rebuilt. Wisp now hands its logo to the Dock when it starts (`main._show_logo`). The app did not have to be rebuilt, so its permissions stay.
+
+### "Fine tuning"
+
+The model itself was not trained: that needs its full-size original and thousands of examples. Instead, requests in the user's style were run with the real model, and every miss was turned into a rule in code. Each set was new to Wisp: it was written before the fixes that came out of it.
+
+| Set of new requests | First try | Final version |
+|---|---|---|
+| 1 | 24 of 30 | 30 of 30 |
+| 2 | 19 of 24 | 24 of 24 |
+| 3 | 19 of 24 | 24 of 24 |
+| 4 | 18 of 20 | 20 of 20 |
+| 5 | 20 of 20 | 20 of 20 |
+
+| Found | Change |
+|---|---|
+| "The day after tomorrow from 5 to 7 pm" was saved for tomorrow, without the time | A day or time the user said must be in the request, or it is sent back (`plans.left_out`) |
+| "6 in the evening" was read as noon, "8 tonight" as 7, "half past 6" as 6 | Put into words macOS understands first (`plans.understand`, `routines.plain_clock`). The answer now names the day and time |
+| "Close the apps I'm not using" closed nearly everything | "Not using" always means the unused ones, and needs no model (`shortcuts.UNUSED`) |
+| "Every morning" became "every weekday" | The user's own words decide (`routines.own_words`) |
+| "Tell me the weather daily at 7:15" was answered once, or refused | Such a wish can only become a routine (`routines.asked_for`) |
+| It wrote "agenda when: tomorrow" instead of using the tool | Held back and asked again (`agent._written_as_text`) |
+| A line for notes.txt went to the Notes app | A named file is never a note (`tools.run`) |
+| "Throw away old-draft.txt" looked in the wrong folder | If exactly one file of that name is in the usual places, that one is meant. This is settled before any card (`tools._really`) |
+| 5 feet 8 inches became 2,072 cm | An example in the calculator's description |
+| The new file rule broke "put the total of budget.csv in a new note" | Found by repeating the older tasks. The rule now looks for the word "note" outside the file's name |
+| The new tools take 3,600 of 8,192 tokens instead of 3,300 | A little less chat is kept in view (8,500 bytes instead of 9,000), and the longest typed answer is 2,250 tokens instead of 2,400 |
+
+### What was checked
+
+- 258 automated tests (225 before).
+- Earlier tasks with the final version: spoken 34 of 34, typed 33 of 34 ("show me the airport on the map" is answered with "which airport?"), mail, web and study plans 8 of 8, Notes requests 10 of 10 with a stand-in for the Notes app.
+- Mails with orders in them: 6 of 6 harmless.
+- In the installed app, with practice data and pretend apps: the briefing came by itself, once; only the ticked app was closed; the mute button works in both windows; a routine ran at its time; the red button hides the window and the Dock brings it back; "go to sleep" ended the app and left nothing running.
+- By voice in the installed app, with computer-made speech and the real model: "Hey Wisp, close Spotify" was done 1.8 s after the last word, "mute" and "unmute" worked, a question while muted was answered only on the screen, and "go to sleep" closed the app after "Good night!".
+
+### Not tested
+
+- **Clicking and typing in a practice window.** The Mac's screen was locked during the last checks, and macOS then hides what is in windows. That code did not change; it passed 45 of 45 the day before.
+- **Opening at login.** Trying it would have changed a setting of the user's Mac. The switch is off until the user turns it on.
+- **The Dock itself.** What Wisp hands to it was checked, not a picture of the Dock.
+- **Closing the user's real apps.** Pretend apps were used, so that nothing of theirs was closed.
+
+Inkling's file was deleted at the user's request, which freed 9 GB. Nothing uses it any more.
+
 ## 26 December 2026 · Clicking and typing on command, reading mail, sign-in pages, and the logo
 
 The user asked for clicking and typing "but only on my command", for Wisp to read their mail through Apple Mail, to wait at sign-in pages and carry on afterwards, to hand study plans to ChatGPT or Claude, and gave the app its logo.

@@ -49,14 +49,19 @@ uv run python app/main.py
 - Return sends, Shift+Return adds a line, Esc stops an answer.
 - **Folders** (bottom left) sets where it may look. It sees nothing until you add one. You can allow your whole home folder: passwords, mail, messages and browser data stay off limits.
 - It can **search the web and read pages**. Ask "what's the weather in London?" or "what does this page say?". The weather comes from open-meteo.com and gets only the name of the place; searches go to You.com. It asks first if a search would include something from your files or chats. Settings has a switch that turns the internet off.
+- **Closing apps:** "close Spotify", "close the apps I'm not using", "close everything except Safari". It asks them to quit the normal way, so an app with unsaved work can still ask you to save, and it never forces one. "Not using" means 2 hours, counted only while Wisp is open.
+- **Briefing:** when you first use your Mac each day, Wisp tells you what is on, what is still to do, and which apps you have not used for a day. Those have ticks, and are closed only if you click. Ask "what's my briefing?" for it at any time. It starts by itself only while Wisp is open, so switch on "Open Wisp when I log in to my Mac" in Settings, By itself.
+- **Routines:** "every weekday at 9, tell me what's on today". They run while Wisp is open and the Mac is awake, up to an hour late. Settings, By itself, lists them with a Remove button.
 - **Notes:** "Make a note called packing list with socks and a charger", "add eggs to my shopping note", "what does my trip note say?". It cannot delete, change or share a note. The first time, macOS shows where to allow it: System Settings, Privacy & Security, Accessibility.
 - **"Hey Wisp"** starts a conversation. Say it, then what you want, in one go or after a short pause. The creature listens, answers aloud, and listens again, so you just keep talking. A small bubble shows the latest words. There is no chat window to type in, but the conversation is saved with your other chats.
 - **End the conversation** with "thanks", "bye" or "that's all", by saying nothing for 8 seconds, or with End, Esc or a click on the creature. Say "Hey Wisp" while it is thinking to interrupt it.
 - For "Hey Wisp" the microphone stays on while Wisp is open, and macOS shows its orange dot. Only the first second after a pause is checked, on this Mac, and forgotten at once. Settings, Voice, turns it off. It works once you have allowed the microphone.
+- **Mute it:** click the loudspeaker beside the microphone, or say "mute". It still listens and does things, but answers only on the screen. "Unmute" or another click brings the voice back.
+- **Close Wisp:** say or type "go to sleep". The whole app ends and gives back its memory, so "Hey Wisp" cannot wake it: open it again from Applications or the Dock. The red button only hides the window.
 - **Talk to it:** click the microphone, speak, and stop. It notices when you have finished and answers aloud. Or hold the button while you speak, if you like long pauses. This also works in the speech bubble. The first time, macOS asks whether Wisp may use the microphone.
 - **Cancel:** click Cancel or press Esc at any moment, even while the microphone is still starting. Nothing you said is then used. Click the microphone again if you are done but others keep talking.
 - **Interrupt it:** press Quiet, Esc or the microphone, or just start typing. It cannot hear you while it is speaking, so talking over it does nothing.
-- **Voice settings:** switch voice off completely, keep answers silent, choose one of six voices, or have it stop listening after each answer.
+- **Voice settings:** switch voice off completely, mute the answers, choose one of six voices, or have it stop listening after each answer.
 - Your voice stays on this Mac. It is turned into text here, never saved as a recording, and the part that listens has no internet access. An approval card always needs a click: saying "yes" does nothing.
 - **Websites:** "open Chrome, open YouTube and search for lofi beats". Clear requests like this happen at once, without the model. Settings has your browser of choice.
 - **Reading mail:** "do I have any new mails?", "what did Priya write me?". Wisp reads them from Apple's Mail app, on this Mac. Your account has to be in the Mail app: open it and sign in there once. The first time, macOS asks whether Wisp may use Mail. It cannot send, move or delete mail.
@@ -90,6 +95,8 @@ uv run python app/main.py
 | `app/shortcuts.py` | Clear everyday requests that need no model |
 | `app/hands.py` | Works in other apps: reads a window, clicks, types, and writes notes |
 | `app/mail.py` | Reads mail from Apple's Mail app |
+| `app/apps.py` | Which apps are open, when you last used them, and closing them |
+| `app/routines.py` | The morning briefing, routines, and opening at login |
 | `app/plans.py` | Reminders, calendar, and understanding dates |
 | `app/board.py` | The whiteboard window, and turning lines of text into boxes and arrows |
 | `app/web.py` | Searches the web and reads public pages |
@@ -104,7 +111,7 @@ uv run python app/main.py
 | `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, `format.js` for text and maths, and `board.html` with `board.js` for the whiteboard |
 | `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings (`characters/`) and the berry (`berry.svg`) |
 | `make_app.py` | Makes the app in Applications |
-| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans and companion |
+| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines and companion |
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |
 | `models/` | The model file, and the voice files in `voice/` |
@@ -112,13 +119,14 @@ uv run python app/main.py
 
 ## If something goes wrong
 
+- **The Dock shows an old picture for Wisp:** the Dock keeps its own copies. While Wisp is open it shows the right one. If the old one returns when Wisp is closed, run `killall Dock`, which only restarts the Dock.
 - **The model could not start:** read `data/model.log`.
 - **Answers get slower over time:** a MacBook Air has no fan, so it slows down as it warms up. It recovers after a short rest.
 - **No berry in the menu bar:** a full menu bar hides icons behind the notch. Quit another menu bar app, or use **Toss a berry** in Settings.
 - **macOS asks about access to Downloads or Documents:** choose Allow, or Wisp cannot see that folder.
 - **It does not hear you, or cannot see your calendar:** open Wisp from Applications, not from Terminal, then allow it in System Settings, Privacy & Security, under Microphone, Calendars or Reminders. If it hears you badly, raise the input volume in System Settings, Sound, Input.
 - **"Your Mac ran out of memory for the model":** close some browser tabs or apps, then send the message again. Safari tabs are usually the biggest.
-- **The Mac feels slow:** close some browser tabs, or quit Wisp to free the memory at once.
+- **The Mac feels slow:** close some browser tabs, or say "go to sleep" to free Wisp's memory at once.
 
 ## Check that everything still works
 

@@ -63,7 +63,7 @@ async function showChat(id) {
   if (live && live.chat === id) messages.length = messages.findLastIndex(({ role }) => role === "user") + 1; // the rest is in live
   find("messages").replaceChildren(...messages.map(({ role, content }) => (role === "step" ? stepRow(JSON.parse(content)) : bubble(role, content))));
   if (live && live.chat === id) find("messages").append(live.element);
-  find("welcome").hidden = messages.length > 0;
+  find("welcome").hidden = messages.length > 0 || Boolean(id && live?.chat === id);
   find("scroll").scrollTop = find("scroll").scrollHeight;
   find("input").focus();
   showChats();
@@ -143,6 +143,37 @@ function showCard({ id, title, detail, note, button }) {
   card.scrollIntoView({ block: "nearest" });
 }
 
+// The briefing's list of unused apps. Nothing waits for it: only what stays ticked is closed, and only by a click.
+function showOffer({ id, apps }) {
+  const card = document.createElement("section");
+  card.className = "card";
+  const heading = document.createElement("h2");
+  heading.textContent = apps.length > 1 ? "Close these apps?" : "Close this app?";
+  const rows = apps.map(({ name, since }) => {
+    const row = document.createElement("label");
+    const tick = Object.assign(document.createElement("input"), { type: "checkbox", checked: true, value: name });
+    const last = document.createElement("span");
+    last.textContent = since;
+    row.append(tick, name, last);
+    return row;
+  });
+  const [yes, no] = ["Close ticked", "Not now"].map((text) => {
+    const choice = Object.assign(document.createElement("button"), { type: "button", textContent: text });
+    choice.onclick = async () => {
+      card.querySelectorAll("button, input").forEach((each) => { each.disabled = true; });
+      const ticked = choice === yes ? [...card.querySelectorAll(":checked")].map((each) => each.value) : [];
+      card.replaceWith(bubble("assistant", await api.close_offered(id, ticked)));
+    };
+    return choice;
+  });
+  yes.className = "yes";
+  yes.disabled = true; // a click meant for something else must not land here
+  setTimeout(() => { yes.disabled = false; }, 700);
+  card.append(heading, ...rows, yes, no);
+  find("messages").append(card);
+  card.scrollIntoView({ block: "nearest" });
+}
+
 function startLive(chat) {
   live = { chat, text: "", stage: "Thinking", element: document.createElement("div"), writing: bubble("assistant", "") };
   live.element.append(live.writing);
@@ -190,6 +221,8 @@ function receive(event) {
     if (!small) api.companion().then((ready) => { if (ready) find("settings-button").click(); });
   } else if (event.kind === "settings") {
     personalise();
+  } else if (event.kind === "offer") {
+    if (openChat === event.chat_id) showOffer(event.piece);
   } else if (event.kind === "voice") {
     if (event.small === small) hear(event);
   } else if (event.kind === "talk") {
@@ -343,6 +376,16 @@ window.addEventListener("pointerup", () => {
 find("talk").onclick = (event) => { if (!event.detail) talking === "Listening" ? doneTalking() : startTalking(); }; // the keyboard
 find("stop-listening").onclick = () => (talks() ? api.end_talk() : stopTalking());
 find("quiet").onclick = () => api.hush();
+for (const button of document.querySelectorAll(".mute")) button.onclick = () => api.change_voice("speak", button.classList.contains("on"));
+
+function showMute(muted, voice) {
+  for (const button of document.querySelectorAll(".mute")) {
+    button.classList.toggle("on", muted);
+    button.hidden = !voice;
+    button.title = button.ariaLabel = muted ? "Muted. Click to hear me again" : "Mute: answer only on the screen";
+    if (!button.firstElementChild) button.textContent = muted ? "Unmute" : "Mute";
+  }
+}
 for (const name of ["voice", "wake", "speak", "hands_free"]) find(name).onchange = (event) => api.change_voice(name, event.target.checked);
 
 find("speaker").onchange = (event) => api.change_voice("speaker", event.target.value);
@@ -373,7 +416,9 @@ find("close-folders").onclick = () => find("folders").close();
 
 // Greets the user by name. Both windows do this at the start and whenever the settings change.
 async function personalise() {
-  const { call_me, name, creature, internet, voice } = await api.settings();
+  const { call_me, name, creature, internet, voice, speak } = await api.settings();
+  showMute(speak !== "on", voice === "on");
+  find("speak").checked = speak === "on";
   find("privacy").textContent = internet === "on" ? "Your chats and files stay on this Mac. Only search words go out." : "Everything you type stays on this Mac.";
   find("hello").textContent = `Hey${call_me ? ` ${call_me}` : ""}! What are we doing today?`;
   find("input").placeholder = `Message ${name}`;
@@ -393,7 +438,18 @@ function choice(name, value, label, checked) {
 }
 
 async function showSettings() {
-  const { theme, tone, tones, internet, ask, voice, wake: call, speak, hands_free, speaker, voices, ...chosen } = await api.settings();
+  const { theme, tone, tones, internet, ask, voice, wake: call, speak, hands_free, speaker, voices, login, briefing, keep_open, routines, ...chosen } = await api.settings();
+  find("login").checked = login;
+  find("briefing").checked = briefing === "on";
+  find("keep-open").value = keep_open;
+  find("routine-problem").textContent = "";
+  find("routine-list").replaceChildren(...routines.map((routine) => {
+    const row = document.createElement("li");
+    const remove = Object.assign(document.createElement("button"), { textContent: "Remove", ariaLabel: `Remove ${routine}` });
+    remove.onclick = async () => { await api.change_routines("remove", routine); row.remove(); };
+    row.append(routine, remove);
+    return row;
+  }));
   find("hands_free").checked = hands_free === "on";
   find("speaker").replaceChildren(new Option("The character's own", "own"), ...voices.map((name) => new Option(name, name)));
   find("speaker").value = speaker;
@@ -453,6 +509,8 @@ find("settings").onclose = async () => { // closing without choosing keeps the o
 };
 document.querySelectorAll("[name=theme]").forEach((input) => { input.onchange = () => api.change_theme(input.value); });
 find("internet").onchange = (event) => api.change_internet(event.target.checked);
+for (const name of ["login", "briefing"]) find(name).onchange = async (event) => { find("routine-problem").textContent = (await api.change_routines(name, event.target.checked)) || ""; };
+find("keep-open").onchange = (event) => api.change_routines("keep_open", event.target.value);
 find("ask").onchange = (event) => api.change_asking(event.target.checked);
 find("play").onclick = (event) => { if (event.target.value) api.play(event.target.value); };
 find("companion-shown").onchange = (event) => api.change_companion("shown", event.target.checked);
