@@ -20,7 +20,7 @@ import store
 import tools
 from board import Board
 from companion import Companion
-from model import EFFORT, Model, ModelError
+from model import THINKING_TOKENS, Model, ModelError
 from voice import OWN, VOICES, Reader, Voice
 
 PAGE = Path(__file__).resolve().parent / "ui" / "index.html"
@@ -243,7 +243,7 @@ class Api:
         """Save the message and start answering. The answer arrives through receive() in app.js, and is also spoken if the user spoke."""
         self._voice.hush()
         text = text.strip()
-        if not text or mode not in EFFORT:
+        if not text or mode not in THINKING_TOKENS:
             return {"error": "Type a message first."}
         if len(text.encode()) > agent.MAX_BYTES:
             return {"error": "That message is too long for the model. Try splitting it into parts."}

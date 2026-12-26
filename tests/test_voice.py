@@ -243,7 +243,7 @@ class Talking(unittest.TestCase):
         model, saved = MagicMock(), [{"role": "user", "content": "What is the plan?"}]
         model.reply.return_value = iter([("text", "Rest.")])
         list(main.agent.answer(model, saved, "quick", None, aloud=True))
-        self.assertTrue(model.reply.call_args.args[0][-1]["content"].endswith(main.agent.ALOUD))
+        self.assertTrue(model.reply.call_args.args[0][-1]["content"].startswith(main.agent.ALOUD))
         self.assertEqual(saved, [{"role": "user", "content": "What is the plan?"}])
 
     def test_the_voice_files_know_nothing_about_approvals_or_tools(self):

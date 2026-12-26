@@ -30,6 +30,18 @@ Checked on this machine on 24 December 2026.
 
 ## 3. Model
 
+**In use since 26 December 2026: `Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf` from NVIDIA** (6.18 GB, licence OpenMDW 1.1, made for local voice and device assistants). The user did not want to give 10 GB of memory to Inkling.
+
+| | Inkling 2 Mini | Nemotron 3.5 Bolt |
+|---|---|---|
+| Memory while awake | about 10 GB | 5 to 6 GB |
+| 34 real tasks | 68 of 68 | 67 of 68 by voice, 34 of 34 typed |
+| Middle time per task | 10.6 s, or 18.8 s with several steps | about 4 s |
+| Reading its instructions the first time | about 25 s | 2 s |
+| Ordinary questions | Richer answers, notices more | Right but short, weak at open plans |
+
+It sometimes writes a request for a tool as ordinary text. `model.py` recognises that and asks again with `tool_choice: required`. The rest of this section is how Inkling was chosen and tested before.
+
 ### Which Inkling
 
 | Model | Size | Fits this Mac? |
@@ -431,7 +443,7 @@ wisp/
 
 | Item | Budget |
 |---|---|
-| Model | 9.79 GB (or 5.68 GB with the fallback) |
+| Model | 6.18 GB |
 | App and packages | Under 200 MB |
 | Voice files | 0.34 GB |
 | Saved start of the model (`data/*.ready`) | 0.56 GB, one file, replaced when the day, folders or way of talking change |
@@ -473,7 +485,7 @@ Milestones 0 to 5 already make a useful daily assistant. Mail and chat import bu
 
 | Risk | Response |
 |---|---|
-| Inkling makes the Mac slow or runs short of memory | It restarts itself once, then asks you to close some apps. Test first; shorten the conversation limit; switch to the fallback |
+| The model makes the Mac slow or runs short of memory | It restarts itself once, then asks you to close some apps. Test first; shorten the conversation limit; switch to the fallback |
 | Compression makes it choose tools badly | Test 20 requests before building; keep the tool list short |
 | A misheard or misunderstood request does the wrong thing | It says what it did, sandbox, Trash instead of delete, no `sudo` |
 | Claude or ChatGPT changes its export format | Import shows a clear error and leaves existing data untouched |

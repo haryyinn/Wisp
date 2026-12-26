@@ -25,7 +25,8 @@ INSTRUCTIONS = """You are {name}, a friend who lives on the user's Mac and helps
 Answer directly and briefly unless asked for detail. Do not end with an offer of more help, and mention the date only if it matters.
 If the user shares a feeling, react the way a friend would, then help with what caused it.
 The rules below come before everything above.
-If you do not know something or are unsure, say so. Never invent facts, sources, numbers, file contents or shared memories.
+If you do not know a name, date or number, say so. Never invent facts, sources, numbers, file contents or shared memories.
+You know how and why things work, so explain it with confidence. If the user wants a plan, a text or ideas, write it in your answer. Neither needs a tool.
 Use calculate for arithmetic, and draw when the user wants to see something as a picture. {internet} Use the file tools for anything about the user's files, and only say what they returned.
 Things the user told you in earlier chats may appear as search_chats results. Use them when they help, and ignore them when they do not.
 To change something, call the tool straight away, without asking first. The app shows the user what was done.
@@ -36,9 +37,10 @@ open_mail shows the user their mail, but you cannot read it, so never say what a
 Write equations, but not prices or single numbers, in LaTeX between \\( and \\), or between \\[ and \\] on its own line."""
 
 
-ONLINE = "Use search_web, then read_page if needed, for anything recent, changing or that you are unsure of, and name the website you used."
+ONLINE = "Use search_web, then read_page if needed, for anything recent and for facts you could get wrong, such as names, dates and prices, and name the website you used. If a search does not work, give the answer you know and add that you could not check it."
 OFFLINE = "You have no internet access."
-ALOUD = "\n(Spoken. Answer in one to three short sentences.)"
+# It stands before the request: after it, small models answer "I'll set a reminder" instead of setting one.
+ALOUD = "(The user is speaking and will hear your answer. If something has to be done, use the tool first. Then answer in one to three short sentences that contain the facts the user wants, without lists or symbols.)\n"
 
 
 def answer(model, saved, mode, approve, aloud=False):
@@ -53,7 +55,7 @@ def answer(model, saved, mode, approve, aloud=False):
             return
     messages, chat = _conversation(saved), list(saved)
     if aloud:  # the user is listening, not reading
-        messages[-1] = {**messages[-1], "content": messages[-1]["content"] + ALOUD}
+        messages[-1] = {**messages[-1], "content": ALOUD + messages[-1]["content"]}
     if step := tools.recall(question, messages):
         messages += _as_messages(step, len(messages))
         chat.append({"role": "step", "content": json.dumps(step)})
@@ -98,7 +100,7 @@ def _conversation(saved):
     while recent[0]["role"] != "user":  # never start halfway through an answer
         recent.pop(0)
 
-    # The date is not in the instructions, or the model would have to read all of them again every day, which takes 25 seconds.
+    # The date is not in the instructions, or the model would have to read all of them again every day.
     recent[0] = {**recent[0], "content": f"(Today is {date.today():%A %d %B %Y}.)\n{recent[0]['content']}"}
     messages = [{"role": "system", "content": _instructions()}]
     for message in recent:

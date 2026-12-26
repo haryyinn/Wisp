@@ -128,23 +128,25 @@ class SavedInstructions(unittest.TestCase):
         self.model.cancelled.set()
         self.assertEqual(self.answers([ConnectionResetError()]), ([], "", 1, 0))
 
-    def test_a_model_that_only_wants_to_think_may_do_so_briefly(self):
-        def reply(*deltas, end="stop"):
-            choices = [{"delta": delta} for delta in deltas] + [{"delta": {}, "finish_reason": end}]
+    def test_a_request_written_as_an_answer_is_asked_for_again_as_a_real_one(self):
+        def reply(*deltas):
+            choices = [{"delta": delta} for delta in deltas] + [{"delta": {}, "finish_reason": "stop"}]
             return MagicMock(status=200, __iter__=lambda _: iter(b"data: " + json.dumps({"choices": [choice]}).encode() for choice in choices))
 
         def ask(*replies):
             with patch.object(model.http.client, "HTTPConnection") as connection:
                 connection.return_value.getresponse.side_effect = replies
-                shown = [piece for kind, piece in self.model._stream([INSTRUCTIONS], "talk", ()) if kind == "text"]
-                return shown, [json.loads(call.args[2])["thinking_budget_tokens"] for call in connection.return_value.request.call_args_list]
+                shown = list(self.model._stream([INSTRUCTIONS], "talk", [{"function": {"name": "add_task"}}, {"function": {"name": "draw"}}]))
+                return shown, [json.loads(call.args[2])["tool_choice"] for call in connection.return_value.request.call_args_list]
 
         del self.model._stream  # the real one
         self.model.port, self.model.key = 1, "k"
-        again, hello = {"reasoning_content": "Ok."}, {"content": "Hello"}
-        self.assertEqual(ask(reply(again, hello)), (["Hello"], [0]))
-        self.assertEqual(ask(reply(*[again] * 80, end="length"), reply({"reasoning_content": "Two photos."}, hello)), (["Hello"], [0, model.SECOND_THOUGHT]))
-        self.assertEqual(ask(reply(hello, *[again] * 9)), (["Hello"], [0]))  # an answer that has begun is not started again
+        words = lambda *parts: reply(*({"content": part} for part in parts))
+        call = {"name": "add_task", "arguments": '{"title": "Rent"}'}
+        for wrong in (("add", "_task", '(title="Rent")'), ("add_task{", "title:Rent}"), ("call:add_task(",)):
+            self.assertEqual(ask(words(*wrong), reply({"tool_calls": [{"function": call}]})), ([("tool", call)], ["auto", "required"]))
+        self.assertEqual(ask(words("draw", " a line", " (thin)")), ([("text", "draw a line"), ("text", " (thin)")], ["auto"]))
+        self.assertEqual(ask(words("Hi.")), ([("text", "Hi.")], ["auto"]))
 
     def test_new_instructions_are_read_without_loading_again(self):
         def load(_):

@@ -6,10 +6,10 @@ A private assistant that runs on your Mac, with a small animated creature on you
 
 ## Set it up on a new Mac
 
-It needs a Mac with Apple silicon, 16 GB of memory and about 12 GB of free disk space. It has been tested on one Mac, a MacBook Air M5.
+It needs a Mac with Apple silicon, 16 GB of memory and about 8 GB of free disk space. It has been tested on one Mac, a MacBook Air M5.
 
 1. Install the tools: `brew install uv llama.cpp whisper.cpp`
-2. Download `Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf` (9.8 GB) from [ISTA-DASLab on Hugging Face](https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF) and put it in a folder named `models` inside this project.
+2. Download `Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf` (6.2 GB) from [NVIDIA on Hugging Face](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB) and put it in a folder named `models` inside this project.
 3. To talk to it, download the voice files (about 320 MB) from inside this project. Without them everything else still works.
 
 ```bash

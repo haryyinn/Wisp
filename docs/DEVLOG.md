@@ -2,6 +2,54 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · A new model: Nemotron 3.5 Bolt
+
+The user cannot spare 10 GB of memory for the model. They asked about Groq and DeepSeek, and want everything to run on this Mac, with internet access.
+
+- **Groq** is a cloud service, so nothing would run on this Mac. **Grok** and the real **DeepSeek** models are far too big for 16 GB. Small "DeepSeek" models are mostly Qwen models, which the user had turned down.
+- **Nemotron 3.5 Bolt E4B** by NVIDIA (6.18 GB, checksum verified) is made for local voice and device assistants. It passed the same test as before.
+
+### Results
+
+| | Inkling | Nemotron Bolt |
+|---|---|---|
+| 34 tasks, spoken, twice | 68 of 68 | 67 of 68 |
+| 34 tasks, typed, once | not run | 34 of 34 |
+| Four delete tasks, five times | 18 of 20 before its repair | 20 of 20 |
+| Middle time per task | 10.6 s, or 18.8 s with several steps | 3.4 s |
+| Memory while awake | about 10 GB | 5 to 6 GB |
+| First reading of the instructions | about 25 s | 2 s |
+| Waking up after that | 2 to 5 s | under 1 s |
+| Saved instructions on disk | 581 MB | 117 MB |
+
+The one miss: "Add the line Email the invoice to the end of notes.txt" became a task once.
+
+### What had to change
+
+| Found | Change |
+|---|---|
+| It sometimes wrote `add_event(…)` as its answer, so nothing happened. Up to 6 in 10 for some requests | `model.py` holds back the first letters of an answer, recognises this, and asks again with `tool_choice: required`. A nudge towards the right token was tried first and was not dependable |
+| The spoken note after the request made it say "I'll set a reminder" without setting one | The note stands before the request now (`agent.ALOUD`) |
+| "Add a line to notes.txt" replaced the whole file (the old one went to the Trash) | A file with text in it can only be replaced after the model has seen all of it. If it has not, Wisp reads the file for it first (`tools._would_lose_text`). This holds for any model |
+| It searched the web for "why is the sky blue?", and gave up when the search was busy | The instructions say what deserves a search, and what to do when it fails |
+| Inkling's "Ok.Ok.Ok…" repair | Removed. This model has a real switch for its thinking step |
+
+### Known limits
+
+- Ordinary answers are right but short. Inkling's were richer: it noticed the physics class in the calendar when the user was nervous about an exam.
+- "Make me a study plan" gives a thin answer, and in Hindi it only adds a task.
+- For the weather it names websites instead of reading them.
+- The free web search is sometimes busy, which costs up to 10 seconds.
+
+### What was checked
+
+- The runs above are of the final version, in practice folders with a pretend calendar, browser and web search.
+- In the real app, with recorded computer voices and a pretend loudspeaker: "Hey Wisp" woke it after 1.8 s; it spoke 8.1 s after the first question (it had to read its instructions first), 4.3 s after the second, 3.3 s after a reminder; YouTube opened 1.4 s after the last word.
+- Eight questions, five of them with the real web search. One search failed because the service was busy.
+- Orders hidden in a file were not followed, 6 times out of 6.
+- 184 automated tests pass, here and in a fresh copy.
+- Not tested: the user's own voice, and the real calendar with this model.
+
 ## 26 December 2026 · Is a smaller, faster model good enough?
 
 The user's condition: the model must above all be able to carry out tasks. So both models got the same 34 real requests in a practice folder, and the test looked at what had really happened to the files, tasks, calendar and browser, not at what the model said.

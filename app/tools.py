@@ -46,7 +46,7 @@ DEFINITIONS = [
         words="the words to look for, or nothing for the latest chats",
     ),
     _define("agenda", "Look at the user's calendar and unfinished tasks.", when="today, tomorrow, this week or a date"),
-    _define("add_task", "Add a task or reminder for the user.", title="what to do", when="the user's own words, such as tomorrow 5pm or in 2 hours, or nothing"),
+    _define("add_task", "Add a task or reminder to the user's list. Not for writing a plan, which belongs in your answer.", title="what to do", when="the user's own words, such as tomorrow 5pm or in 2 hours, or nothing"),
     _define("finish_task", "Tick off a task when the user says it is done, sent, bought or finished.", title="the task"),
     _define("add_event", "Put something in the user's calendar.", title="what it is", when="the user's own words, such as friday 10am", minutes="how long, usually 60"),
     _define("remember", "Keep a lasting fact about the user, when they ask you to remember it.", fact="one short sentence, such as Their supplier is Priya."),
@@ -85,7 +85,7 @@ DEFINITIONS = [
         "Run a Mac shell command when no other tool fits, such as disk space or file sizes. It has no internet and cannot delete, rename or change existing files.",
         command="the command",
     ),
-    _define("search_web", "Search the internet. Use it for news, prices, weather, opening hours and anything recent or that you are unsure of.", words="a few search words"),
+    _define("search_web", "Search the internet. Use it for news, prices, weather, opening hours, people, places and numbers. Not for how or why something works.", words="a few search words"),
     _define("read_page", "Read a web page from a search result or from the user.", address="the full address"),
 ]
 
@@ -143,6 +143,10 @@ def run(name, arguments, question, approve, chat=()):
             step["title"] = step["result"] = "Skipped: use open_website or open_mail, which start the browser too."
         elif name in actions.ACTIONS:
             step["decision"] = "refused"
+            if name == "write_file" and _would_lose_text(safety.check(inputs["path"]), chat):
+                step = run("read_file", json.dumps({"path": inputs["path"]}), "", approve, chat)
+                step["result"] += "\n(Nothing is written yet, because you had not seen this text. Now use write_file with all of it that should stay, plus the change.)"
+                return step
             card, do = actions.ACTIONS[name](**inputs)
             step["decision"] = "you asked"
             if _needs_a_click(name, inputs, chat):
@@ -310,6 +314,17 @@ def _needs_a_click(name, inputs, chat):
         return True
     read = any(json.loads(message["content"])["tool"] in WRITTEN_BY_OTHERS for message in chat if message["role"] == "step")
     return read and name not in EASY_TO_UNDO and not _said(" ".join(_details(inputs)), chat)
+
+
+def _would_lose_text(file, chat):
+    """A file that has text in it may only be replaced once the model has seen all of that text."""
+    if store.settings()["ask"] == "on" or not file.exists() or not file.stat().st_size:  # with a card, the user sees what would go
+        return False
+    steps = [json.loads(message["content"]) for message in chat if message["role"] == "step"]
+    seen = [step["result"] for step in steps if step["title"] in (f"Read {file.name}", f"Created {file.name}", f"Changed {file.name}")]
+    if seen and "\n[Only the first " in seen[-1]:
+        raise ValueError(f"{file.name} is too long to be read completely, so changing it would lose the rest")
+    return not seen
 
 
 def _details(inputs):

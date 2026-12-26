@@ -5,6 +5,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -14,19 +15,17 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL_FILE = ROOT / "models" / "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf"
+MODEL_FILE = ROOT / "models" / "Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf"
 DATA = ROOT / "data"
 LOG_FILE = DATA / "model.log"
 PID_FILE = DATA / "model.pid"
 
 # The best settings from the milestone 0 tests (see docs/PRD.md, section 3).
 SERVER_OPTIONS = ["-ngl", "99", "-c", "8192", "-np", "1", "-ub", "128", "--cache-ram", "0", "--no-ui", "--offline"]
-SAMPLING = {"temperature": 1.0, "top_p": 1.0, "top_k": 0, "min_p": 0.0}
-EFFORT = {"talk": "low", "quick": "low", "think": "high"}
+SAMPLING = {"temperature": 1.0, "top_p": 0.95, "top_k": 0, "min_p": 0.0}  # what its makers advise
 THINKING_TOKENS = {"talk": 0, "quick": 0, "think": 1500}  # without a limit it can silently count every word
-SECOND_THOUGHT = 200  # for the few questions where it insists on thinking first
 MAX_REPLY_TOKENS = {"talk": 400, "quick": 3000, "think": 3000}
-IDLE_SECONDS = 60  # then it gives its 10 GB back. Waking takes 2 to 5 seconds and starts at the first letter
+IDLE_SECONDS = 60  # then it gives its 6 GB back. Waking takes about a second and starts at the first letter
 IDLE_SECONDS_WHEN_FULL = 10  # when other apps are short of memory
 
 
@@ -187,18 +186,20 @@ class Model:
         finally:
             connection.close()
 
-    def _stream(self, messages, mode, tools, limit=None, extra=0):
+    def _stream(self, messages, mode, tools, limit=None, must_call=False):
         if self.cancelled.is_set():
             return
-        thinking, thought, written, stuck = THINKING_TOKENS[mode] + extra, "", False, False
+        thinking = THINKING_TOKENS[mode]
+        written = re.compile(rf"\W*(call:)?({'|'.join(tool['function']['name'] for tool in tools)})\s*[({{]") if tools and not must_call else None
         body = {
             "messages": messages,
             "stream": True,
-            "max_tokens": limit or MAX_REPLY_TOKENS[mode] + extra,
-            "reasoning_effort": EFFORT[mode],
-            "thinking_budget_tokens": thinking,
-            "reasoning_budget_message": "\n\nThat is enough thinking. I will answer now." if thinking else "Ok.",  # with no words at all here it never answers
+            "max_tokens": limit or MAX_REPLY_TOKENS[mode],
+            "chat_template_kwargs": {"enable_thinking": thinking > 0},
+            "thinking_budget_tokens": thinking or -1,
+            "reasoning_budget_message": "\n\nThat is enough thinking. I will answer now.",
             "tools": list(tools),
+            "tool_choice": "required" if must_call else "auto",
             **SAMPLING,
         }
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"}
@@ -210,7 +211,7 @@ class Model:
             response = connection.getresponse()
             if response.status != 200:
                 raise ModelError(f"The model returned an error: {response.read(300).decode(errors='replace')}")
-            finished, requests = False, {}
+            finished, requests, start = False, {}, ""
             for line in response:
                 if self.cancelled.is_set():
                     return
@@ -222,13 +223,14 @@ class Model:
                 delta = choices[0]["delta"]
                 if delta.get("reasoning_content"):
                     yield "thinking", delta["reasoning_content"]
-                    thought += delta["reasoning_content"]
-                    stuck = not thinking and not written and thought.startswith("Ok." * 4)
-                    if stuck:  # it starts to think again and again, and would never answer
-                        break
-                written = written or bool(delta.get("content") or delta.get("tool_calls"))
-                if delta.get("content"):
-                    yield "text", delta["content"]
+                start += delta.get("content") or ""
+                if written and written.match(start):  # it wrote the request for a tool as an answer, so nothing would happen
+                    connection.close()
+                    yield from self._stream(messages, mode, tools, limit, must_call=True)
+                    return
+                if start and (not written or len(start) > 20 or " " in start or choices[0].get("finish_reason")):
+                    yield "text", start
+                    start, written = "", None
                 for part in delta.get("tool_calls") or []:  # these arrive in small pieces
                     request = requests.setdefault(part.get("index", 0), {"name": "", "arguments": ""})
                     for key in request:
@@ -236,10 +238,6 @@ class Model:
                 finished = finished or bool(choices[0].get("finish_reason"))
                 if choices[0].get("finish_reason") == "length":
                     yield "text", "\n\n*(Stopped here: this reply reached the length limit.)*"
-            if stuck:
-                connection.close()
-                yield from self._stream(messages, mode, tools, limit, SECOND_THOUGHT)
-                return
             if not finished and not self.cancelled.is_set():
                 raise ModelError("The model stopped before finishing this answer. Send your message again.")
             for request in requests.values():
