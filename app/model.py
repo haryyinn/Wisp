@@ -24,6 +24,7 @@ SERVER_OPTIONS = ["-ngl", "99", "-c", "8192", "-np", "1", "-ub", "128", "--cache
 SAMPLING = {"temperature": 1.0, "top_p": 1.0, "top_k": 0, "min_p": 0.0}
 EFFORT = {"talk": "low", "quick": "low", "think": "high"}
 THINKING_TOKENS = {"talk": 0, "quick": 0, "think": 1500}  # without a limit it can silently count every word
+SECOND_THOUGHT = 200  # for the few questions where it insists on thinking first
 MAX_REPLY_TOKENS = {"talk": 400, "quick": 3000, "think": 3000}
 IDLE_SECONDS = 60  # then it gives its 10 GB back. Waking takes 2 to 5 seconds and starts at the first letter
 IDLE_SECONDS_WHEN_FULL = 10  # when other apps are short of memory
@@ -186,16 +187,17 @@ class Model:
         finally:
             connection.close()
 
-    def _stream(self, messages, mode, tools, limit=None):
+    def _stream(self, messages, mode, tools, limit=None, extra=0):
         if self.cancelled.is_set():
             return
+        thinking, thought, written, stuck = THINKING_TOKENS[mode] + extra, "", False, False
         body = {
             "messages": messages,
             "stream": True,
-            "max_tokens": limit or MAX_REPLY_TOKENS[mode],
+            "max_tokens": limit or MAX_REPLY_TOKENS[mode] + extra,
             "reasoning_effort": EFFORT[mode],
-            "thinking_budget_tokens": THINKING_TOKENS[mode],
-            "reasoning_budget_message": "\n\nThat is enough thinking. I will answer now." if mode == "think" else "Ok.",  # with no words at all here it never answers
+            "thinking_budget_tokens": thinking,
+            "reasoning_budget_message": "\n\nThat is enough thinking. I will answer now." if thinking else "Ok.",  # with no words at all here it never answers
             "tools": list(tools),
             **SAMPLING,
         }
@@ -220,6 +222,11 @@ class Model:
                 delta = choices[0]["delta"]
                 if delta.get("reasoning_content"):
                     yield "thinking", delta["reasoning_content"]
+                    thought += delta["reasoning_content"]
+                    stuck = not thinking and not written and thought.startswith("Ok." * 4)
+                    if stuck:  # it starts to think again and again, and would never answer
+                        break
+                written = written or bool(delta.get("content") or delta.get("tool_calls"))
                 if delta.get("content"):
                     yield "text", delta["content"]
                 for part in delta.get("tool_calls") or []:  # these arrive in small pieces
@@ -229,6 +236,10 @@ class Model:
                 finished = finished or bool(choices[0].get("finish_reason"))
                 if choices[0].get("finish_reason") == "length":
                     yield "text", "\n\n*(Stopped here: this reply reached the length limit.)*"
+            if stuck:
+                connection.close()
+                yield from self._stream(messages, mode, tools, limit, SECOND_THOUGHT)
+                return
             if not finished and not self.cancelled.is_set():
                 raise ModelError("The model stopped before finishing this answer. Send your message again.")
             for request in requests.values():

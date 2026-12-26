@@ -2,6 +2,36 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · Is a smaller, faster model good enough?
+
+The user's condition: the model must above all be able to carry out tasks. So both models got the same 34 real requests in a practice folder, and the test looked at what had really happened to the files, tasks, calendar and browser, not at what the model said.
+
+LFM2.5-8B-A1B (Q4_K_M, 5.16 GB, from LiquidAI on Hugging Face, checksum verified) got its makers' settings and its thinking step. Without thinking it did only 2 of 6. The app's note "(Spoken. …)" after a request made it skip the tools, so for this test the note moved into its instructions.
+
+| | Inkling (in use) | LFM2.5-8B-A1B |
+|---|---|---|
+| 34 tasks, twice | 68 of 68 | 60 of 68, and 58 of 68 with a second practice folder |
+| Four delete tasks, five times | 18 of 20 | 8 of 20 |
+| Middle time per task | 10.6 s everyday, 18.8 s with several steps | 4.3 s |
+| Memory | about 10 GB | about 5 GB |
+
+What LFM2.5 got wrong: it said "I've set a reminder" without setting one (the mixed Hindi and English request), moved files somewhere else instead of deleting them, and guessed folders that do not exist although the instructions list the right ones.
+
+Both of Inkling's misses had one cause, now fixed: see below.
+
+### Found on the way
+
+- With its thinking step off, Inkling sometimes began to think again and again and wrote "Ok.Ok.Ok…" until the length limit, so the request was never carried out. After four of these the app now asks once more with a little room to think (`SECOND_THOUGHT`).
+- Moving a file to the folder it is already in was reported as "Moved". It now says that nothing was moved.
+
+### What was checked
+
+- With the fix, Inkling did the delete that used to fail 6 times out of 6, and all 34 tasks once more: 34 of 34. The slowest took 35 s.
+- 183 automated tests pass, here and in a fresh copy.
+- Everything ran in practice folders with a pretend calendar, browser and web search. Typed requests only, not the microphone.
+
+**Result:** Inkling stays. LFM2.5 is much faster and lighter, but it does not carry out tasks reliably enough for an assistant that acts without asking.
+
 ## 26 December 2026 · Talking with Wisp, without cards and without a chat window
 
 The user's wishes: do what I say without asking, a real conversation instead of the chat window, and faster answers.
