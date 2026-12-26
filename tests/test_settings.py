@@ -77,7 +77,7 @@ class Settings(unittest.TestCase):
     def test_long_or_unknown_choices_are_cut_or_ignored(self):
         self.told(call_me="x" * 500, extra="y" * 5000, tone="rude")
         chosen = store.settings()
-        self.assertEqual((len(chosen["call_me"]), len(chosen["extra"]), chosen["tone"]), (40, 400, "friend"))
+        self.assertEqual((len(chosen["call_me"]), len(chosen["extra"]), chosen["tone"]), (40, 800, "friend"))
 
     def test_both_windows_hear_about_it(self):
         self.told(call_me="Hari")

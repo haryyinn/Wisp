@@ -48,9 +48,9 @@ class Ear:
     def busy(self):
         return self._mic is not None
 
-    def listen(self):
+    def listen(self, names=""):
         self.cancel()
-        self._held = False
+        self._held, self._names = False, names  # names the user mentions often, so that they are spelled right
         sound = array.array("h")
         self._mic = sounddevice.RawInputStream(
             samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK, callback=lambda block, *_: sound.frombytes(bytes(block))
@@ -105,7 +105,7 @@ class Ear:
                 self.finish()
         text = ""
         if turn == self._turn and words:  # Whisper makes words up when there are none, so it only gets speech
-            text = write_down(sound[max(words[0] - AROUND, 0) : words[1] + AROUND])
+            text = write_down(sound[max(words[0] - AROUND, 0) : words[1] + AROUND], self._names)
         if turn == self._turn:
             tell("heard", text=text)
 
@@ -207,7 +207,7 @@ def silero():
     return sherpa_onnx.VoiceActivityDetector(settings, buffer_size_in_seconds=LONGEST // RATE + 5)
 
 
-def write_down(sound):
+def write_down(sound, names=""):
     """Whisper reads the sound from memory and is gone again after about a third of a second."""
     file = io.BytesIO()
     with wave.open(file, "wb") as audio:
@@ -215,7 +215,7 @@ def write_down(sound):
         audio.setsampwidth(2)
         audio.setframerate(RATE)
         audio.writeframes(sound.tobytes())
-    command = [WHISPER, "-m", MODELS / "ggml-small.en-q5_1.bin", "-np", "-nt", "-sns", "-otxt", "-of", "-", "-f", "-"]
+    command = [WHISPER, "-m", MODELS / "ggml-small.en-q5_1.bin", "-np", "-nt", "-sns", "-otxt", "-of", "-", "-f", "-", "--prompt", names]
     written = subprocess.run(command, input=file.getvalue(), capture_output=True, timeout=60, check=True).stdout.decode()
     return " ".join(re.sub(r"\[.*?\]|\(.*?\)", " ", written).split())  # it writes [noise] and (coughs) for other sounds
 

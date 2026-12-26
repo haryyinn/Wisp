@@ -15,6 +15,7 @@ import threading
 from pathlib import Path
 from urllib.parse import quote_plus, urlsplit
 
+import plans
 import safety
 import store
 
@@ -254,4 +255,15 @@ def _count(paths):
     return paths[0].name if len(paths) == 1 else f"{len(paths)} items"
 
 
-ACTIONS = {action.__name__: action for action in (open_app, open_website, open_mail, write_file, move_files, trash_files, run_command)}
+def _planned(add):
+    """The same card for everything in plans.py."""
+
+    def action(**inputs):
+        *words, do = add(**inputs)
+        return card(*words), do
+
+    return action
+
+
+ACTIONS = {add.__name__: _planned(add) for add in (plans.add_task, plans.finish_task, plans.add_event)}
+ACTIONS |= {action.__name__: action for action in (open_app, open_website, open_mail, write_file, move_files, trash_files, run_command)}

@@ -2,6 +2,56 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · Milestone 4, websites, mail and a whiteboard
+
+| Part | What it does |
+|---|---|
+| Websites | "Open Chrome, open YouTube and search for lofi beats": one card with the exact address, one click |
+| Mail | Opens the official or personal account in the browser, already searched. Wisp does not see the mail |
+| Whiteboard | Flowcharts, mind maps and bar charts that can be changed by hand and saved as a picture |
+| Tasks and calendar | Add, look at and tick off, through Apple Reminders and Calendar |
+| "Remember that…" | Adds a fact to "Anything else I should know?" in Settings |
+| `Wisp.app` | Double-click to start. macOS asks for permissions in Wisp's own name |
+
+### Choices
+
+- **Mail in the browser.** The Mail app has no account on this Mac. In the browser you are signed in already, so there is no password and no setup. Gmail accepts a search in its address, Outlook does not.
+- **Every website still needs a click,** also when asked aloud. The address could carry private words, and voice may never approve anything.
+- **An own whiteboard.** Freeform cannot be controlled by other apps. It has no added library: 85 lines of Python and 400 of JavaScript.
+- **Only its own list and calendar are changed,** both named Wisp. The model never works out dates: macOS reads your words, and the card shows the result.
+- **A web page cannot make it remember something.** Only a message from the user that asks for it can.
+
+### Code changes
+
+| File | Change |
+|---|---|
+| `app/plans.py`, `app/board.py`, `app/ui/board.html`, `app/ui/board.js`, `make_app.py` | **New** |
+| `app/actions.py` | `open_website`, `open_mail`, and cards for tasks and events |
+| `app/tools.py` | Eight new tools for the model |
+| `app/agent.py` | What the model is told about them; carries a little less old chat, because the tools take more room |
+| `app/main.py` | Shows drawings, saves the new settings, reads new facts straight away |
+| `app/store.py`, `app/ui/index.html`, `app.js`, `style.css` | Settings for browser and mail; drawings as buttons in the chat |
+| `app/speech.py`, `app/voice.py` | Whisper is told the names you saved |
+| `tests/` | `test_opening.py`, `test_board.py` and `test_plans.py` are new; 26 more tests |
+
+### What was checked
+
+153 automated tests pass. **Not tested for real:** your microphone, your calendar and reminders (a stand-in was used; the macOS calls themselves ran, without permission), and whether Gmail shows the right account and search when signed in. Each needs you.
+
+| Check | Result |
+|---|---|
+| Spoken to the real app with Inkling: YouTube, mail, flowchart, reminder | All four did the right thing, and nothing before the click. 21 to 30 s each, with speaking |
+| 21 typed requests, Inkling choosing the tool | 19 right at first. "Open the whiteboard" and "tick it off" were not understood; both work since their descriptions were made clearer |
+| Whiteboard | Moving, undo, adding, connecting, sketching, erasing, renaming and saving, by simulated pointer in the real window |
+| Its page trying to reach the internet | Refused |
+| Whose permissions `Wisp.app` uses | Its own |
+
+### Found on the way
+
+- Whisper wrote "Priya" as "PREA". With "Their supplier is Priya" among the saved facts it is right, and seven other sentences stayed the same.
+- An arrow drawn by hand did not attach to the second box. Fixed.
+- With more tools, the first answer of the day takes about 10 s longer, up to 30 s.
+
 ## 26 December 2026 · Voice
 
 You can talk to Wisp and it answers aloud, all on this Mac. Built and checked one phase at a time.

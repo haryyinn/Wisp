@@ -15,6 +15,7 @@ from xml.etree import ElementTree
 
 import actions
 import board
+import plans
 import safety
 import store
 import web
@@ -44,6 +45,11 @@ DEFINITIONS = [
         "Look up what the user told you in earlier chats, when it is not already in this one.",
         words="the words to look for, or nothing for the latest chats",
     ),
+    _define("agenda", "Look at the user's calendar and unfinished tasks.", when="today, tomorrow, this week or a date"),
+    _define("add_task", "Add a task or reminder for the user.", title="what to do", when="the user's own words, such as tomorrow 5pm or in 2 hours, or nothing"),
+    _define("finish_task", "Tick off a task when the user says it is done, sent, bought or finished.", title="the task"),
+    _define("add_event", "Put something in the user's calendar.", title="what it is", when="the user's own words, such as friday 10am", minutes="how long, usually 60"),
+    _define("remember", "Keep a lasting fact about the user, when they ask you to remember it.", fact="one short sentence, such as Their supplier is Priya."),
     _define("open_app", "Open a Mac app.", name="app name"),
     _define(
         "open_website",
@@ -114,6 +120,10 @@ def run(name, arguments, question, approve, chat=()):
             step["title"], step["result"] = read_file(inputs["path"], question)
         elif name == "search_chats":
             step["title"], step["result"] = search_chats(inputs.get("words", ""), question)
+        elif name == "agenda":
+            step["title"], step["result"] = plans.agenda(inputs.get("when", ""))
+        elif name == "remember":
+            step["title"], step["result"] = remember(inputs["fact"], question)
         elif name == "draw":
             step["title"], step["result"], step["files"] = draw(**inputs)
         elif name in ("search_web", "read_page"):
@@ -225,6 +235,23 @@ def recall(question, messages):
 def search_chats(words, question):
     found = _said_before(words, " ".join(question.split()))
     return _remembered(found) if found else ("Looked in earlier chats", NOTHING_SAID)
+
+
+MOST_FACTS = 800  # letters; the model reads these before every chat
+
+
+def remember(fact, question):
+    """Adds to "Anything else I should know?" in Settings, where the user can see, change and delete it."""
+    if not re.search(r"\b(remember|remind yourself|keep in mind|don.?t forget|never forget|note|save|know)\b", question, re.I):
+        raise safety.NotAllowed("Only the user can ask to have something remembered.")  # not a web page or a file
+    known, fact = store.settings()["extra"], " ".join(fact.split())
+    if fact.lower().rstrip(".") in known.lower():
+        return "Knew that already", "This was already saved."
+    together = f"{known.rstrip('. ')}. {fact}" if known else fact
+    if len(together) > MOST_FACTS:
+        raise ValueError("there is no room for more; the user can shorten the list in Settings, under Anything else I should know")
+    store.save_setting("extra", together)
+    return f"Remembered: {fact}", "Saved. The user can change it in Settings, under Anything else I should know."
 
 
 def _remembered(found):

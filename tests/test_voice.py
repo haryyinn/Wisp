@@ -158,7 +158,7 @@ class Missing(unittest.TestCase):
     def test_without_the_voice_files_it_says_so_and_starts_nothing(self):
         told = MagicMock()
         with patch.object(voice, "FILES", voice.FILES / "nothing"), patch.object(voice.subprocess, "Popen") as start, patch.object(voice, "may_listen", lambda then: then(True)):
-            voice.Voice(told).listen()
+            voice.Voice(told).listen("")
         start.assert_not_called()
         told.assert_called_once_with("problem", {"text": voice.MISSING})
 
@@ -271,6 +271,15 @@ class Hearing(unittest.TestCase):
         self.assertEqual(self.closes_after((20, quiet)), 8.0)
         self.assertIsNone(self.closes_after((1, loud), (3, quiet), held=True))
         self.assertAlmostEqual(self.closes_after((70, loud), held=True), 60, delta=0.1)
+
+    def test_names_the_user_saved_reach_the_writer(self):
+        with patch.object(Microphone, "sound", array.array("h", [9000] * 3 * speech.RATE)), patch.object(speech, "silero", return_value=MagicMock(is_speech_detected=lambda: True)):
+            with patch.object(speech.subprocess, "run") as run:
+                run.return_value.stdout = b" Mail from Priya."
+                self.ear.listen("Their supplier is Priya.")
+                self.ear.finish()
+                self.assertEqual(self.until("heard"), {"text": "Mail from Priya."})
+        self.assertEqual(run.call_args.args[0][-2:], ["--prompt", "Their supplier is Priya."])
 
     def test_a_failure_is_told_and_closes_the_microphone(self):
         with patch.object(speech, "silero", side_effect=OSError("no file")):

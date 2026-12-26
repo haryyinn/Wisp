@@ -1,6 +1,6 @@
 # Wisp: Product Requirements Document
 
-Version 2.4 · 26 December 2026 · Status: milestone 3 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
+Version 2.5 · 26 December 2026 · Status: milestones 3 and 4 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
 
 It was called Thalapathy until 26 December 2026.
 
@@ -113,7 +113,7 @@ Qwen was skipped at your request. Six setups were compared. The best keeps every
 - Answers appear as they are written, with a Stop button.
 - Past chats are saved, searchable and deletable.
 - **Memory across chats:** before answering, ordinary code looks for earlier messages that share words with the question and gives the model at most 4 of them. The chat shows which. It matches words, not meaning. The model can also search again itself. Deleting a chat removes it from memory.
-- A chat sends the model about its last 5,500 characters; older parts are found the same way.
+- A chat sends the model about its last 4,000 characters; older parts are found the same way.
 - **It talks like a friend.** In Settings you choose what it calls you, what you call it (the character's name unless you change it), one of four ways of talking, and anything else it should know. These come first in its instructions, and the rules on honesty, files and approval come after them and win. Approval is enforced by code, so no wording can switch it off.
 - Two modes: **Quick** for everyday questions, **Think** for maths and harder problems (slower).
 - Formatted text, code blocks with a Copy button, and readable maths.
@@ -185,6 +185,16 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 - It reads your calendars to find free time, and writes only to its own "Wisp" calendar. It never changes your existing events.
 - "Remember that..." saves a fact about you. You can view, edit and delete everything it remembers.
 
+- Dates are worked out by macOS from your own words ("tomorrow 5pm"), not by the model, and the card shows the full date.
+- Built on 26 December: tasks, events, "what's on", ticking off, and "remember that…", which adds to "Anything else I should know?" in Settings. Coming back in a briefing is milestone 5; until then, unfinished tasks come back whenever you ask about your day.
+
+**Websites and opening mail** (built 26 December)
+- Opens a website or a search on YouTube, Google, Maps, Wikipedia or GitHub in your browser, after a click on a card with the exact address. An unknown name is looked up on Google, never guessed.
+- Opens your official or personal mail in your browser, already searched for the mail you mean. Wisp does not see the mail, so it cannot pick one for you or read it out. That needs your account in Apple Mail (section H).
+
+**Whiteboard** (built 26 December)
+- Flowcharts, mind maps and bar charts in a window of its own, which you can then change by hand and save as a picture. Freeform cannot be controlled by other apps, and online boards would send the drawing away.
+
 **H. Mail sorting**
 - Works through the Apple Mail app, so your email accounts must be added there. Wisp never sees your email passwords.
 - It reads new unread messages, at most 50 at a time, and suggests a folder for each: Action needed, Waiting, Read later, or Receipts.
@@ -213,12 +223,14 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 | `read_page` | Reads one public web page | Only if the address did not come from you or a search result |
 | `search_history` | Searches imported Claude and ChatGPT chats | No |
 | `open_app` | Opens an installed Mac app | Yes |
+| `open_website`, `open_mail` | Shows a website, or your mail, in your browser, already searched | Yes |
+| `draw` | Shows a flowchart, mind map or bar chart on the whiteboard | No |
 | `write_file` | Creates or changes a plain text file, showing the change first. The old version goes to the Trash | Yes |
 | `move_files` | Moves or renames files, all listed on one card. Never replaces an existing file | Yes |
 | `trash_files` | Moves files to the Trash, all listed on one card; never deletes permanently | Yes |
-| `add_task`, `add_event` | Adds to the Wisp list or calendar | Yes, or automatic |
-| `list_tasks`, `list_events` | Reads your reminders and calendars | No |
-| `remember` | Saves a fact you asked it to keep | No |
+| `add_task`, `add_event`, `finish_task` | Adds to the Wisp list or calendar, or ticks off a task in it | Yes |
+| `agenda` | Reads your reminders and calendars | No |
+| `remember` | Saves a fact. Works only when your own message asks for it, so a web page cannot plant one | No |
 | `quit_app` | Quits an app the normal way (milestone 5, with the morning briefing) | Yes, or automatic |
 | `sort_mail` | Moves messages between mail folders | Yes, always |
 | `run_command` | Runs a Terminal command inside a sandbox | Yes, every time |
@@ -386,9 +398,11 @@ wisp/
 │   ├── speech.py      listens, writes down and speaks, in its own process
 │   ├── voice.py       starts and stops that process, prepares sentences
 │   ├── tools.py       the tools that only look
+│   ├── plans.py       reminders, calendar and dates
+│   ├── board.py       the whiteboard
 │   ├── web.py         searches the web and reads pages
 │   ├── actions.py     the tools that change something, each behind a card
-│   ├── mac.py         Mail, Calendar, Reminders, open apps
+│   ├── mac.py         Mail, open apps
 │   ├── safety.py      permissions, folder checks, sandbox
 │   ├── history.py     imports Claude and ChatGPT exports
 │   ├── routines.py    scheduled tasks and the morning briefing
@@ -422,7 +436,7 @@ wisp/
 | **Total on disk** | **Under 12 GB** |
 
 - Only one model is kept. The other is deleted after testing, with your approval.
-- The model is unloaded after 1 idle minute, or after 10 seconds when other apps are short of memory. It wakes in 2 to 5 seconds, or up to 19 the first time each day, starting when you begin typing. Clicking or playing with the creature does not load it.
+- The model is unloaded after 1 idle minute, or after 10 seconds when other apps are short of memory. It wakes in 2 to 5 seconds, or up to 30 the first time each day, starting when you begin typing. Clicking or playing with the creature does not load it.
 - Voice needs about 370 MB while it speaks and 500 MB for half a second while it writes down a question. All of it is given back after 30 idle seconds. Next to the model this is close to the limit: macOS reported memory as short during spoken questions, but not during typed ones.
 - Quitting Wisp stops the model and the voice completely.
 
@@ -444,11 +458,11 @@ Each one ends with something you can try. The next starts after you approve it.
 | C6 | Pyrel and Aqualin families | Each works by adding only a folder of artwork and settings |
 | C7 | Polish | Several monitors, settings and packaging as an app |
 | V ✓ | Voice | A spoken question is answered aloud with Wi-Fi off, can be interrupted, and "yes" never approves a card |
-| 4 | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
+| 4 ✓ | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
 | 5 | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items |
 | 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing |
 | 7 | Claude and ChatGPT import | A question about an old chat is answered with the right chat named; importing twice adds no duplicates |
-| 8 | Polish | Settings, error states, and a double-click launcher |
+| 8 | Polish | Settings and error states (the double-click launcher is done: `make_app.py`) |
 
 Milestones 0 to 5 already make a useful daily assistant. Mail and chat import build on top of it.
 
@@ -471,7 +485,7 @@ None of these block milestone 0. The default is used unless you say otherwise.
 
 | Question | Default |
 |---|---|
-| Add email accounts to Apple Mail? | Decision postponed on 24 December. Mail sorting stays off and nothing else depends on it |
+| Add email accounts to Apple Mail? | Decision postponed on 24 December. Until then mail only opens in the browser. Sorting, or opening one exact mail, needs it |
 | Which apps should never be closed? | Finder, Claude and any app playing sound |
 | Which folders may it read? | Your home folder, decided on 26 December. Folders in the window can narrow it |
 | Which language should it reply in? | English |

@@ -35,9 +35,9 @@ class Voice:
         self._engine = None
         self._lock = threading.Lock()
 
-    def listen(self):
+    def listen(self, names):
         """Open the microphone. It closes when the user has finished speaking. The first time, macOS asks whether it may."""
-        may_listen(lambda allowed: self._order("listen") if allowed else self._on_event("problem", {"text": ASK}))
+        may_listen(lambda allowed: self._order("listen", names=names) if allowed else self._on_event("problem", {"text": ASK}))
 
     def hold(self):
         """The button is being held: do not stop at a pause."""

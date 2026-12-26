@@ -29,6 +29,14 @@ Your chats, settings and allowed folders stay in `data/` and `config.json`, whic
 
 ## Start it
 
+Make the app once, then double-click `Wisp.app` in this folder. Make it again if you move the folder.
+
+```bash
+uv run python make_app.py
+```
+
+You can also start it from Terminal, but macOS may then refuse the microphone, calendar and reminders without asking.
+
 ```bash
 uv run python app/main.py
 ```
@@ -37,10 +45,15 @@ uv run python app/main.py
 - Return sends, Shift+Return adds a line, Esc stops an answer.
 - **Folders** (bottom left) sets where it may look. It sees nothing until you add one. You can allow your whole home folder: passwords, mail, messages and browser data stay off limits.
 - It can **search the web and read pages**. Ask "what's the weather in London?" or "what does this page say?". It asks first if a search would include something from your files or chats. Settings has a switch that turns the internet off.
-- **Talk to it:** click the microphone, speak, and stop. It notices when you have finished and answers aloud. Or hold the button while you speak, if you like long pauses. This also works in the speech bubble. The first time, macOS asks whether the app you started Wisp from (Terminal, for example) may use the microphone.
+- **Talk to it:** click the microphone, speak, and stop. It notices when you have finished and answers aloud. Or hold the button while you speak, if you like long pauses. This also works in the speech bubble. The first time, macOS asks whether Wisp may use the microphone.
 - **Interrupt it:** press Quiet, Esc or the microphone, or just start typing. It cannot hear you while it is speaking, so talking over it does nothing.
 - **Voice settings:** switch voice off completely, keep answers silent, choose one of six voices, or have it listen again after each answer.
 - Your voice stays on this Mac. It is turned into text here, never saved as a recording, and the part that listens has no internet access. An approval card always needs a click: saying "yes" does nothing.
+- **Websites:** "open Chrome, open YouTube and search for lofi beats". The card shows the exact address first. Settings has your browser of choice.
+- **Mail:** "open my official mail and find the one from Priya about the invoice". It opens in your browser, where you are signed in, already searched. Put your official and personal address in Settings. Wisp cannot read your mail. Outlook has no search link, so there it opens the inbox and tells you what to type.
+- **Whiteboard:** "draw a flowchart of how an order gets delivered", "make a mind map", "draw a bar chart". Then drag, rename, connect, sketch or erase, and save it as a picture. Changes you make by hand are lost when you close it, unless you save the picture.
+- **Tasks and calendar:** "remind me to call the supplier tomorrow at 5pm", "what's on today?", "tick it off", "put a meeting in my calendar on Friday at 10". It uses Apple Reminders and Calendar. It reads all of them, but adds and ticks off only in its own list and calendar, both named Wisp. Unfinished tasks keep coming back until they are done.
+- **"Remember that…"** keeps a fact for good. You can see, change and delete these in Settings, under "Anything else I should know?". They also help it spell names it hears.
 - Say "open…" to open a file. If several are close, click the one you want.
 - Anything that changes your Mac shows a card first. Nothing happens until you click its button. Return never approves.
 - **Activity** (bottom left) lists what it did, what was refused and what you turned down. Deleting a chat does not clear it.
@@ -50,7 +63,7 @@ uv run python app/main.py
 - **Click the creature** and a speech bubble opens over its head to talk in. Click again, press Esc or × to close it. It shows the same chats as the full window. Double-click opens the full window. Stroke it up and down, without pressing, to pet it. Clicking it while it sleeps startles it.
 - **Feed it:** drag the berry from the menu bar onto the desktop and let go to throw it, or click the berry to toss one. The creature goes to get it.
 - Click a grey line such as "Read orders.xlsx" to see exactly what it found.
-- The model uses about 9.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes 2 to 5 seconds. The first time each day, or after you change the folders or how it talks, it takes up to 19.
+- The model uses about 9.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes 2 to 5 seconds. The first time each day, or after you change the folders or how it talks, it takes up to 30.
 
 ## What is where
 
@@ -60,6 +73,8 @@ uv run python app/main.py
 | `app/agent.py` | Handles one request: asks the model, runs tools, repeats |
 | `app/tools.py` | Calculator, earlier chats, and finding, listing, reading and opening files |
 | `app/actions.py` | Everything that changes something, each behind an approval card |
+| `app/plans.py` | Reminders, calendar, and understanding dates |
+| `app/board.py` | The whiteboard window, and turning lines of text into boxes and arrows |
 | `app/web.py` | Searches the web and reads public pages |
 | `app/safety.py` | Decides which folders and files are allowed, and locks commands in a sandbox |
 | `app/companion.py` | The creature's own window: place, size, touch and status, and the speech bubble |
@@ -69,9 +84,10 @@ uv run python app/main.py
 | `app/speech.py` | Listens, writes down and speaks, in its own process without internet |
 | `app/voice.py` | Starts and stops that process, and turns answers into sentences to say |
 | `app/store.py` | Saves chats, the activity log and your settings |
-| `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, and `format.js` for text and maths |
+| `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, `format.js` for text and maths, and `board.html` with `board.js` for the whiteboard |
 | `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings (`characters/`) and the berry (`berry.svg`) |
-| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice and companion |
+| `make_app.py` | Makes `Wisp.app`, the small starter you double-click |
+| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans and companion |
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |
 | `models/` | The model file, and the voice files in `voice/` |
@@ -83,7 +99,7 @@ uv run python app/main.py
 - **Answers get slower over time:** a MacBook Air has no fan, so it slows down as it warms up. It recovers after a short rest.
 - **No berry in the menu bar:** a full menu bar hides icons behind the notch. Quit another menu bar app, or use **Toss a berry** in Settings.
 - **macOS asks about access to Downloads or Documents:** choose Allow, or Wisp cannot see that folder.
-- **It does not hear you:** open System Settings, Privacy & Security, Microphone, and allow the app you started Wisp from.
+- **It does not hear you, or cannot see your calendar:** start it with `Wisp.app`, then allow Wisp in System Settings, Privacy & Security, under Microphone, Calendars or Reminders.
 - **"Your Mac ran out of memory for the model":** close some browser tabs or apps, then send the message again. Safari tabs are usually the biggest.
 - **The Mac feels slow:** close some browser tabs, or quit Wisp to free the memory at once.
 

@@ -23,7 +23,7 @@ from voice import OWN, VOICES, Reader, Voice
 
 PAGE = Path(__file__).resolve().parent / "ui" / "index.html"
 THEMES = {"system": None, "light": AppKit.NSAppearanceNameAqua, "dark": AppKit.NSAppearanceNameDarkAqua}
-LONGEST = {"call_me": 40, "my_name": 40, "tone": 20, "extra": 400}  # letters; the model reads these before every chat
+LONGEST = {"call_me": 40, "my_name": 40, "tone": 20, "extra": tools.MOST_FACTS}  # letters; the model reads these before every chat
 
 
 class Api:
@@ -97,7 +97,12 @@ class Api:
         if self._answering.locked():
             self.stop()
         self._small_asked, self._continuing = small is True, False
-        self._voice.listen()
+        self._voice.listen(self._names())
+
+    def _names(self):
+        """What the user told it about themself, which helps it spell names it hears."""
+        chosen = store.settings()
+        return f"{agent.name()}. {chosen['call_me']}. {chosen['extra']}"[:500]
 
     def hold_listening(self):
         self._voice.hold()
@@ -112,7 +117,7 @@ class Api:
         """What was said goes to the page that asked, which sends it like a typed message. A card can only be clicked."""
         if event == "said" and store.settings()["hands_free"] == "on" and not self._answering.locked():
             self._continuing = True
-            self._voice.listen()  # the user's turn again
+            self._voice.listen(self._names())  # the user's turn again
         if event == "heard" and not details["text"] and self._continuing:
             event = "cancelled"  # nothing more to say, so the conversation is over
         if self._companion and event != "level":
@@ -196,6 +201,7 @@ class Api:
                 store.add_message(chat_id, "assistant", text)
             self._now(None)
             self._answering.release()
+            self.wake(chat_id)  # if it just learned something, it reads that now and not with the next question
         if reader and not self._model.cancelled.is_set():
             reader.add(f"\n{error or ''}\n")
             self._voice.end()
