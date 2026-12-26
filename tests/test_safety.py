@@ -289,6 +289,12 @@ class Wishes(Actions):
         self.assertTrue(self.do("move_files", typed, "read_file", paths=f"{self.allowed}/c.txt", destination=f"{self.allowed}/secret"))
         self.assertEqual((self.allowed / "a.txt").read_text(), "old\n21500")
 
+    def test_moving_a_file_to_where_it_already_is_is_not_called_moved(self):
+        self.do("move_files", "delete a.txt", paths=f"{self.allowed}/a.txt", destination=str(self.allowed))
+        self.assertEqual(self.step["title"], "That did not work")
+        self.assertIn("already there", self.step["result"])
+        self.assertTrue((self.allowed / "a.txt").exists())
+
     def test_a_secret_cannot_hide_behind_many_words(self):
         typed = "one two three four five six seven eight nine ten eleven twelve thirteen"
         self.assertTrue(self.do("open_website", typed, "read_page", site="google", search=f"{typed} secret4417"))

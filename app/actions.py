@@ -150,6 +150,8 @@ def move_files(paths, destination):
     def ready():
         for source, new in moves:
             safety.check(source), safety.check(new)
+            if new == source:
+                raise ValueError(f"{source.name} is already there, so nothing was moved")
             if new.exists() and not new.samefile(source):
                 raise ValueError(f"{new} already exists, so nothing was moved")
         if len({new for _, new in moves}) < len(moves):
