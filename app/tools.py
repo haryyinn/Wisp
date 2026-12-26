@@ -309,7 +309,22 @@ def _needs_a_click(name, inputs, chat):
     if store.settings()["ask"] == "on":
         return True
     read = any(json.loads(message["content"])["tool"] in WRITTEN_BY_OTHERS for message in chat if message["role"] == "step")
-    return read and name not in EASY_TO_UNDO and not _said(" ".join(map(str, inputs.values())), chat)
+    return read and name not in EASY_TO_UNDO and not _said(" ".join(_details(inputs)), chat)
+
+
+def _details(inputs):
+    """What the user would have to say: the names of files, not where they are, and of a text only what is new in it."""
+    for kind, value in inputs.items():
+        if kind in ("path", "paths"):
+            yield from (Path(line).name for line in value.splitlines())
+        elif kind == "destination":  # here the place matters
+            yield value.removeprefix(str(safety.HOME))
+        elif kind == "content":
+            file = safety.check(inputs["path"])
+            old = set(file.read_text().split()) if file.exists() else set()
+            yield from (word for word in value.split() if word not in old)
+        else:
+            yield str(value)
 
 
 def _said(text, chat):

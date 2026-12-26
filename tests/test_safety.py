@@ -279,6 +279,14 @@ class Wishes(Actions):
             self.assertFalse(self.do("open_website", "now open YouTube with rain sounds", "read_page", site="https://www.youtube.com", search="rain sounds"))
             self.assertFalse(self.do("open_app", "what is this about?", "read_page", name="Calculator"))  # sends nothing away, easily undone
 
+    def test_changing_a_file_the_user_named_needs_no_card_unless_something_else_is_added(self):
+        typed = "add buy milk to a.txt and call the file b.txt c.txt"
+        self.assertFalse(self.do("write_file", typed, "read_file", path=f"{self.allowed}/a.txt", content="old\nbuy milk"))  # "old" was in it before
+        self.assertTrue(self.do("write_file", typed, "read_file", path=f"{self.allowed}/a.txt", content="old\nbuy milk\nsend money"))
+        self.assertFalse(self.do("move_files", f"{typed} in downloads", "read_file", paths=f"{self.allowed}/b.txt", destination=f"{self.allowed}/c.txt"))
+        self.assertTrue(self.do("move_files", typed, "read_file", paths=f"{self.allowed}/a.txt", destination=str(self.home / "Private")) or self.step["title"] == "Not allowed")
+        self.assertEqual((self.allowed / "a.txt").read_text(), "old\nbuy milk")
+
     def test_a_secret_cannot_hide_behind_many_words(self):
         typed = "one two three four five six seven eight nine ten eleven twelve thirteen"
         self.assertTrue(self.do("open_website", typed, "read_page", site="google", search=f"{typed} secret4417"))

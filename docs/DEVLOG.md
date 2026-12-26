@@ -28,7 +28,7 @@ The user's wishes: do what I say without asking, a real conversation instead of 
 
 ### What was checked
 
-180 automated tests pass, here and in a fresh copy.
+181 automated tests pass.
 
 | Check | Result |
 |---|---|
@@ -41,6 +41,7 @@ The user's wishes: do what I say without asking, a real conversation instead of 
 
 ### Found on the way
 
+- "Add a line to notes.txt" still showed a card, because the old text of the file counted as words the user had not said. Only new words, file names and the destination count now.
 - The words of a web search or address were compared with the user's words only up to the twelfth. Now all of them are.
 - The model alone needs about 10 GB. With other apps open the Mac ran short of memory, and answers slowed from 14 to about 8 tokens a second. That is now the main limit.
 - Tested with recorded computer voices. The user's own voice, and sound from the loudspeaker, are still to be tried.
