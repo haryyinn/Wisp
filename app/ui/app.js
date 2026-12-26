@@ -97,11 +97,11 @@ function stepRow({ title, result, files }) {
     list.append(...files.map((file) => {
       const button = document.createElement("button");
       button.className = "file";
-      button.title = file.path || file.url;
+      button.title = file.path || file.url || file.name;
       const about = document.createElement("span");
       about.textContent = file.about;
       button.append(file.name, about);
-      button.onclick = async () => notify((await (file.url ? api.open_page(file.url) : api.open_file(file.path))) || "");
+      button.onclick = async () => notify((await (file.drawing ? api.open_drawing(file.drawing) : file.url ? api.open_page(file.url) : api.open_file(file.path))) || "");
       return button;
     }));
     row.append(list);

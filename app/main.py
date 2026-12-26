@@ -16,6 +16,7 @@ import agent
 import safety
 import store
 import tools
+from board import Board
 from companion import Companion
 from model import EFFORT, Model, ModelError
 from voice import OWN, VOICES, Reader, Voice
@@ -33,7 +34,7 @@ class Api:
         self._answering = threading.Lock()
         self._card_id, self._decision = None, Future()
         self._status, self._doing = "asleep", None
-        self._companion = None
+        self._companion, self._board = None, Board()
         self._model = Model(self._set_status)
         self._voice, self._small_asked = Voice(self._voice_news), False
         self._continuing = False  # whether the microphone opened by itself after a spoken answer
@@ -182,6 +183,9 @@ class Api:
                         store.log(piece["title"], "", "not needed", "")
                     else:
                         store.log(piece["title"], piece["arguments"], piece["decision"], piece["result"])
+                    for file in piece["files"]:
+                        if "drawing" in file:
+                            self._board.show(file["drawing"])
                 self._send_to_page(kind, chat_id=chat_id, piece=piece)
         except ModelError as problem:
             error = str(problem)
@@ -221,6 +225,9 @@ class Api:
             store.log(f"Opened {Path(path).name}", path, "clicked", "")
         except (safety.NotAllowed, OSError, subprocess.SubprocessError) as problem:
             return str(problem) if isinstance(problem, safety.NotAllowed) else "That file could not be opened."
+
+    def open_drawing(self, drawing):
+        self._board.show(drawing)
 
     def open_page(self, address):
         """Show a web page the user clicked in their own browser. Returns a problem to show, or nothing."""
@@ -327,6 +334,7 @@ class Api:
         self.stop()
         self._model.quit()
         self._voice.quit()
+        self._board._close()
         if small:
             small.destroy()
 

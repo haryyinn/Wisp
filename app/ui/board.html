@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Only files in this folder may load. Pictures are made here, never fetched. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-eval'; style-src file: 'unsafe-inline'; img-src data:">
+  <title>Whiteboard</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { grid-template: auto 1fr / 1fr; overflow: hidden; user-select: none; }
+    header { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+    header button { padding: 4px 11px; border: 1px solid transparent; border-radius: 7px; background: none; }
+    header button:hover { background: var(--raised); }
+    header button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+    header hr { height: 18px; margin: 0 4px; border: 0; border-left: 1px solid var(--line); }
+    #said { margin-left: auto; color: var(--muted); }
+    #paper { width: 100%; height: 100%; min-height: 0; touch-action: none; }
+    #words { position: fixed; width: 220px; padding: 6px 10px; border: 2px solid var(--accent); border-radius: 8px; background: var(--page); text-align: center; }
+    #words[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <span id="tools" role="group" aria-label="Tools">
+      <button value="move" title="Drag boxes, or the empty board to look around. Double-click a box to change its words">Move</button>
+      <button value="box" title="Click where the box should go">Box</button>
+      <button value="arrow" title="Drag from one box to another">Arrow</button>
+      <button value="pen" title="Draw by hand">Pen</button>
+      <button value="erase" title="Click what should go">Erase</button>
+    </span>
+    <hr>
+    <button id="undo" title="⌘Z">Undo</button>
+    <button id="fit" title="Show everything">Fit</button>
+    <button id="clear">Clear</button>
+    <span id="said" role="status"></span>
+    <button id="save">Save picture</button>
+  </header>
+  <svg id="paper" xmlns="http://www.w3.org/2000/svg">
+    <!-- In here so that a saved picture looks the same -->
+    <style>
+      svg { background: light-dark(#ffffff, #1c1d1f); font: 15px -apple-system, system-ui, sans-serif; }
+      text { fill: light-dark(#1b1d20, #eceef0); text-anchor: middle; dominant-baseline: central; }
+      .title { font-size: 20px; font-weight: 650; }
+      .box { fill: light-dark(#f2f5f7, #2a2d31); stroke: light-dark(#8b949d, #747b83); stroke-width: 1.5; }
+      .end { fill: light-dark(#d5efe7, #17493d); stroke: light-dark(#0b6653, #58c7ab); }
+      .question { fill: light-dark(#fff0cc, #4d3c12); stroke: light-dark(#a87400, #e2b04a); }
+      .arrow { fill: none; stroke: light-dark(#5d636b, #a0a6ae); stroke-width: 1.8; }
+      .tip { fill: light-dark(#5d636b, #a0a6ae); }
+      .label { fill: light-dark(#ffffff, #1c1d1f); }
+      .label + text { font-size: 13px; font-weight: 600; }
+      .pen { fill: none; stroke: light-dark(#c2402f, #ff9a80); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .bar { fill: light-dark(#0b6653, #58c7ab); }
+      .left { text-anchor: start; } .right { text-anchor: end; }
+      .hit { fill: none; stroke: transparent; stroke-width: 16; }
+    </style>
+    <g id="drawing"></g>
+  </svg>
+  <input id="words" aria-label="Words in the box" maxlength="120" hidden>
+  <script src="board.js"></script>
+</body>
+</html>
