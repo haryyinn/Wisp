@@ -26,9 +26,10 @@ RATE = 16000  # samples a second, as Whisper and Silero expect
 BLOCK = 512  # samples Silero looks at together, 0.03 s
 AROUND = int(0.4 * RATE)  # kept before the first and after the last word
 LONGEST = 60 * RATE  # one question may last a minute
-PAUSE = int(1.1 * RATE)  # this much silence after speaking means the question is complete
+PAUSE = int(0.8 * RATE)  # this much silence after speaking means the question is complete
 PATIENCE = 8 * RATE  # with no speech at all for this long, the microphone closes
-CALL = re.compile(r"^\W*(?:hey|hay|he|hi|ok|okay)\W*(?:wisps?|whisps?|whisper|wiss?|wish|whisk)\b\W*", re.I)  # "Hey Wisp", also a little misheard
+CALL = re.compile(r"^\W*(?:hey|hay|he|hi|ok|okay)\W*(?:(?:wisps?|whisps?|whisper|wiss?|wish|whisk)\b|wis(?=play\b))\W*", re.I)  # "Hey Wisp", also a little misheard
+HINT = "Hey Wisp, are you there?"  # so that Whisper knows how the name is spelled
 GLANCE = int(1.2 * RATE)  # this much is enough to know whether someone starts with "Hey Wisp"
 BREAK = int(0.5 * RATE)  # and only what comes after this much silence is a start
 IDLE_SECONDS = 30  # then this process ends and its 600 MB are free again
@@ -178,7 +179,7 @@ class Ear:
             if started:
                 started += BLOCK
                 if started >= GLANCE:
-                    if CALL.match(write_down(recent)):
+                    if CALL.match(write_down(recent, HINT)):
                         sound[:0] = recent  # the question may follow without a pause
                         return True
                     started = quiet = 0
@@ -242,6 +243,10 @@ class Mouth:
     def say(self, text, speaker):
         self._sentences.put((self._turn, text, speaker))
 
+    def warm(self):
+        """Load Kokoro while the model is still thinking, so that the first sentence comes sooner."""
+        self._sentences.put((self._turn, "", None))
+
     def end(self):
         """That was the last sentence. Tells when all of it has been heard."""
         self._sentences.put((self._turn, None, "said"))
@@ -274,7 +279,9 @@ class Mouth:
                 if speaker:
                     tell(speaker)
             return
-        self._kokoro = self._kokoro or load_kokoro()  # only now, so that less memory is used while the model thinks
+        self._kokoro = self._kokoro or load_kokoro()
+        if not text:
+            return
         spoken = self._kokoro.generate(text, sid=speaker)
         louder = min(0.8 / max(map(abs, spoken.samples), default=1), 4) * 32767  # every voice and sentence equally loud
         sound = array.array("h", [int(sample * louder) for sample in spoken.samples]).tobytes()
@@ -349,7 +356,7 @@ def write_down(sound, names=""):
 def main():
     mouth = Mouth()
     ear = Ear(talking=mouth.busy)
-    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "wait", "hold", "finish", "cancel")), (mouth, ("say", "end", "hush"))) for name in names}
+    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "wait", "hold", "finish", "cancel")), (mouth, ("warm", "say", "end", "hush"))) for name in names}
     used = [time.monotonic()]
 
     def rest():

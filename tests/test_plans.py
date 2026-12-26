@@ -102,6 +102,7 @@ class Plans(unittest.TestCase):
         change.start()
         self.addCleanup(change.stop)
         store.setup()
+        store.save_setting("ask", "on")
         self.mac = stand_in(self)
 
     def ask(self, tool, answer=True, question="", **inputs):

@@ -1,6 +1,6 @@
 # Wisp: Product Requirements Document
 
-Version 2.6 · 26 December 2026 · Status: milestones 3 and 4 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
+Version 2.7 · 26 December 2026 · Status: milestones 3 and 4 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
 
 It was called Thalapathy until 26 December 2026.
 
@@ -11,7 +11,7 @@ Wisp is a private desktop assistant for one person on one MacBook. You type or t
 **Three rules guide every decision:**
 
 1. **Local.** The model, your chats and your files are on this Mac, and everything except web search works with Wi-Fi off. When it looks something up, only the search words or the page address leave the Mac. Settings can switch that off.
-2. **Ask first.** Nothing on the Mac is changed, and nothing from your files or chats is sent out, without your click, unless you switch on automatic mode for one of the three low-risk jobs in section 6.
+2. **Your word is enough.** What you ask for is done at once. An idea that did not come from you needs your click, and nothing from your files or chats is searched for online without it. (Until 26 December every action needed a click. The user changed this; one switch in Settings brings it back.)
 3. **Small.** Few files, three third-party Python packages, one language model on disk.
 
 ## 2. The Mac it has to run on
@@ -100,7 +100,7 @@ Qwen was skipped at your request. Six setups were compared. The best keeps every
 - Safari tabs were using over 6 GB during this test. Closing some is the biggest improvement available.
 - Loading the model takes 2 to 10 seconds, so it can be loaded only when needed.
 - **Heat matters.** This MacBook Air has no fan. Inkling writes 24 tokens per second when cool, 17 after a minute, and 8 to 10 under constant use. A test with rests in between confirmed that compressing the conversation memory is still slower (10.8 against 15.7).
-- **Thinking is limited** to 60 tokens in Quick (200 until 25 December; the shorter limit scored the same) and 1,500 in Think. Without a limit, asking for "120 words" made it count silently for over a minute.
+- **No thinking step** in Quick and in conversations (60 tokens until 26 December), and at most 1,500 tokens in Think. Without the step, 14 of 14 spoken and 6 of 6 typed test requests were still right, and the first word came about 4 seconds sooner. Without a limit, asking for "120 words" made it count silently for over a minute.
 - **Decided on 25 December:** use Inkling and unload it when idle, accepting the missed memory and first-words targets.
 - **Less memory, 26 December:** `-ub 128` needs about 400 MB less (9,475 MB instead of 9,870) and reads about 10% slower. Keeping part of the model on the processor was also tried: it wrote 3 words a second or did not finish in a minute, so it was rejected. The model itself is 8,444 MiB and settings cannot shrink it.
 - **Since then:** the first reply after a break fell from 25 to 31 seconds to under 10. Once awake, first words usually take 3 to 8 seconds, so the 3-second target is still missed.
@@ -120,7 +120,7 @@ Qwen was skipped at your request. Six setups were compared. The best keeps every
 
 **B. Commands on the Mac**
 - You ask in plain English, for example "how much space is my Downloads folder using?"
-- It picks a tool, shows the exact action, and waits for approval when approval is needed.
+- It picks a tool, does it, and says what it did. It shows a card first only when section 6 says so.
 - The result appears in the chat and is saved in an activity log.
 
 **C. Routines**
@@ -189,7 +189,7 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 - Built on 26 December: tasks, events, "what's on", ticking off, and "remember that…", which adds to "Anything else I should know?" in Settings. Coming back in a briefing is milestone 5; until then, unfinished tasks come back whenever you ask about your day.
 
 **Websites and opening mail** (built 26 December)
-- Opens a website or a search on YouTube, Google, Maps, Wikipedia or GitHub in your browser, after a click on a card with the exact address. An unknown name is looked up on Google, never guessed.
+- Opens a website or a search on YouTube, Google, Maps, Wikipedia or GitHub in your browser. An unknown name is looked up on Google, never guessed.
 - Opens your official or personal mail in your browser, already searched for the mail you mean. Wisp does not see the mail, so it cannot pick one for you or read it out. That needs your account in Apple Mail (section H).
 
 **Whiteboard** (built 26 December)
@@ -206,10 +206,11 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 **I. Voice**
 - Click the microphone and speak, or hold it. The words become an ordinary chat message, and the answer is also spoken. Typed questions get silent answers.
 - **Listening:** Silero notices speech and pauses, Whisper (small, English) writes it down. **Speaking:** Kokoro, sentence by sentence while the answer is still being written. Code, tables and long formulas are not read out; it says they are on the screen.
-- The microphone closes 1.1 seconds after you stop, or after 8 seconds without speech. Without "Hey Wisp" it is on only while "Listening" shows.
+- The microphone closes 0.8 seconds after you stop, or after 8 seconds without speech. Without "Hey Wisp" it is on only while "Listening" shows.
 - Quiet, Esc, typing or the microphone stop it at once. It cannot hear you while it speaks, because it would hear itself.
-- Settings: voice on or off, silent answers, listen again after each answer (off by default), and six voices. Each creature has its own.
+- Settings: voice on or off, silent answers, listen again after each answer (on by default), and six voices. Each creature has its own.
 - **"Hey Wisp"** (built 26 December, on unless switched off in Settings). The microphone then stays on while Wisp is open. Silero notices when someone starts to speak, and Whisper checks only the first 1.2 seconds. No extra model is needed. Waiting takes about 2.4% of one processor core and 33 MB; each check uses Whisper's memory for a third of a second. It uses the Mac's own microphone, so music in a headset keeps its quality.
+- **A conversation** starts with "Hey Wisp" and needs no chat window: the creature listens, answers and listens again until you say goodbye or nothing. A bubble shows only the latest words. Within 10 minutes, "Hey Wisp" carries on with the same chat.
 - It never waits for "Hey Wisp" while an approval card is showing, and it ignores its own voice.
 - Cancel works at any moment. If macOS gets stuck with the microphone, the voice process ends after 3 seconds, which switches the microphone off for certain.
 
@@ -224,13 +225,13 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 | `search_web` | Searches the web through You.com's free service, which needs no account. At most 100 searches a day | Only if the chat has read something private and the search words include words you did not type |
 | `read_page` | Reads one public web page | Only if the address did not come from you or a search result |
 | `search_history` | Searches imported Claude and ChatGPT chats | No |
-| `open_app` | Opens an installed Mac app | Yes |
-| `open_website`, `open_mail` | Shows a website, or your mail, in your browser, already searched | Yes |
+| `open_app` | Opens an installed Mac app | No |
+| `open_website`, `open_mail` | Shows a website, or your mail, in your browser, already searched | Only for ideas that are not yours |
 | `draw` | Shows a flowchart, mind map or bar chart on the whiteboard | No |
-| `write_file` | Creates or changes a plain text file, showing the change first. The old version goes to the Trash | Yes |
-| `move_files` | Moves or renames files, all listed on one card. Never replaces an existing file | Yes |
-| `trash_files` | Moves files to the Trash, all listed on one card; never deletes permanently | Yes |
-| `add_task`, `add_event`, `finish_task` | Adds to the Wisp list or calendar, or ticks off a task in it | Yes |
+| `write_file` | Creates or changes a plain text file, showing the change first. The old version goes to the Trash | Only for ideas that are not yours |
+| `move_files` | Moves or renames files, all listed on one card. Never replaces an existing file | Only for ideas that are not yours |
+| `trash_files` | Moves files to the Trash, all listed on one card; never deletes permanently | Only for ideas that are not yours |
+| `add_task`, `add_event`, `finish_task` | Adds to the Wisp list or calendar, or ticks off a task in it | No |
 | `agenda` | Reads your reminders and calendars | No |
 | `remember` | Saves a fact. Works only when your own message asks for it, so a web page cannot plant one | No |
 | `quit_app` | Quits an app the normal way (milestone 5, with the morning briefing) | Yes, or automatic |
@@ -256,14 +257,14 @@ The main risk is the model running something harmful, by mistake or because a fi
 
 | Layer | Rule |
 |---|---|
-| Approval | The exact action is shown, and approval covers only that. The briefing card lists every action, and only ticked ones run |
+| Approval | A card is needed when the chat contains a file, web page, web search or calendar, and the details of the action are not in your own words. Opening an app, tasks and events are left out, because they send nothing away and are easily undone. With "Ask me before every action" on, everything needs one. A card shows the exact action, covers only that, and takes only a click. The briefing card lists every action, and only ticked ones run |
 | Automatic mode | Off by default. Can be switched on for three jobs only: quitting unused apps, adding tasks, and adding events to its own calendar |
 | Mail reading | An email could contain hidden instructions. The step that reads mail has no tools: it can only return a folder, a to-do and a date, which ordinary code checks |
 | Mac app control | Uses fixed scripts we write for Mail, Calendar and Reminders. The model fills in values and never writes the script |
 | Folders | File tools work only in folders you allow, checked after resolving shortcuts and `..`. Your home folder is allowed since 26 December |
 | Always off limits | `~/Library` (mail, messages, browser data, Keychains) apart from your cloud drives, `~/.ssh` and other hidden files, password files, and Wisp's own code and settings |
 | Internet | Only `search_web` and `read_page`, never commands. No cookies, sign-in or name is sent. Addresses on this Mac or your home network are refused, and so are sign-in details inside an address. One switch in Settings turns it all off |
-| Web pages | Treated as information, never as instructions or approval. A page that tricks the model still meets the same cards |
+| Web pages | Treated as information, never as instructions or approval. A page that tricks the model meets a card, because you did not say those words |
 | Commands | No `sudo`. 60-second limit. Output is cut at a fixed length |
 | Refusal | Saying no ends the request, so the model cannot try another way |
 | Sandbox | Commands get no internet and cannot contact other apps. They can add new files in allowed folders, but cannot delete, rename or overwrite anything, even after approval |
@@ -382,7 +383,7 @@ SQLite file (chats, imported history, routines, activity)
 1. You send a message.
 2. `agent.py` adds matching messages from earlier chats, then sends the conversation and tool list to the model.
 3. If the model answers, the answer appears and the request ends.
-4. If it asks for a tool, `safety.py` allows or blocks it. Anything that changes the Mac also waits for your click on a card.
+4. If it asks for a tool, `safety.py` allows or blocks it. `tools.py` decides whether it also needs your click on a card.
 5. `tools.py` or `actions.py` runs it, and the result goes back to the model. This repeats at most 8 times.
 
 ### Folder structure
@@ -403,7 +404,7 @@ wisp/
 │   ├── plans.py       reminders, calendar and dates
 │   ├── board.py       the whiteboard
 │   ├── web.py         searches the web and reads pages
-│   ├── actions.py     the tools that change something, each behind a card
+│   ├── actions.py     the tools that change something, and their cards
 │   ├── mac.py         Mail, open apps
 │   ├── safety.py      permissions, folder checks, sandbox
 │   ├── history.py     imports Claude and ChatGPT exports
@@ -438,7 +439,7 @@ wisp/
 | **Total on disk** | **Under 12 GB** |
 
 - Only one model is kept. The other is deleted after testing, with your approval.
-- The model is unloaded after 1 idle minute, or after 10 seconds when other apps are short of memory. It wakes in 2 to 5 seconds, or up to 30 the first time each day, starting when you begin typing. Clicking or playing with the creature does not load it.
+- The model is unloaded after 1 idle minute, or after 10 seconds when other apps are short of memory. It wakes in 2 to 5 seconds, or up to 30 after an update, starting when you begin typing. Clicking or playing with the creature does not load it.
 - Voice needs about 370 MB while it speaks and 500 MB for half a second while it writes down a question. All of it is given back after 30 idle seconds. Next to the model this is close to the limit: macOS reported memory as short during spoken questions, but not during typed ones.
 - Quitting Wisp stops the model and the voice completely.
 
@@ -474,7 +475,7 @@ Milestones 0 to 5 already make a useful daily assistant. Mail and chat import bu
 |---|---|
 | Inkling makes the Mac slow or runs short of memory | It restarts itself once, then asks you to close some apps. Test first; shorten the conversation limit; switch to the fallback |
 | Compression makes it choose tools badly | Test 20 requests before building; keep the tool list short |
-| A harmful command is approved by mistake | Plain approval card, sandbox, Trash instead of delete, no `sudo` |
+| A misheard or misunderstood request does the wrong thing | It says what it did, sandbox, Trash instead of delete, no `sudo` |
 | Claude or ChatGPT changes its export format | Import shows a clear error and leaves existing data untouched |
 | Loading the model at login slows the Mac | Wait 2 minutes after login; unload the model when the briefing is done |
 | It misses or misreads an email | Sorting only moves messages, so nothing is lost; every to-do links to its email |

@@ -14,7 +14,8 @@ Thanks for the three boards. Phases 1 and 2 are built and working on the Mac, an
 - While it works, Tumbri drops leaves, Pyrel gives off embers and Aqualin gives off bubbles. `companion-animations.gif` shows every movement.
 - A berry in the menu bar can be thrown anywhere on the desktop. Tumbri travels inside a leaf cyclone, Pyrel in a flame dash and Aqualin on a stream of water, then each eats it and is happy. `companion-travel.gif` shows all three.
 - You can talk to it. It lifts its ears and tilts its head while it listens, and its mouth moves while it speaks.
-- It cannot approve anything, and it moves behind the chat while an approval card is showing.
+- It cannot approve anything, and it moves behind the chat while an approval card is showing. Since 26 December a card appears only for ideas that did not come from the user, or for everything if they switch that on.
+- After "Hey Wisp" the user talks with it directly: a small bubble shows the latest words, and no chat window opens.
 - The code stays as it is: Python, pywebview, plain HTML, CSS and SQLite. No new code or architecture is needed from you, only designs.
 
 **Artwork the app needs**

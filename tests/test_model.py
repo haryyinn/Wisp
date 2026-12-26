@@ -15,10 +15,11 @@ INSTRUCTIONS = {"role": "system", "content": "Be brief."}
 class Resting(unittest.TestCase):
     """The memory goes back after a minute, or after 10 seconds when other apps need it, but never during a reply."""
 
-    def rested(self, seconds, memory_is_short=False, busy=False):
+    def rested(self, seconds, memory_is_short=False, busy=False, talking=False):
         with patch.object(model, "_memory_is_short", return_value=memory_is_short), patch.object(model.Model, "_unload") as unload, patch.object(model.threading, "Thread"):
             resting = model.Model(MagicMock())
             resting.process, resting.last_used = MagicMock(), model.time.time() - seconds
+            resting.talking = talking
             if busy:
                 resting.lock.acquire()
             resting._rest()
@@ -28,6 +29,7 @@ class Resting(unittest.TestCase):
         self.assertEqual([self.rested(5), self.rested(30), self.rested(61)], [False, False, True])
         self.assertEqual([self.rested(5, True), self.rested(30, True)], [False, True])
         self.assertEqual([self.rested(500, busy=True), self.rested(500, True, busy=True)], [False, False])
+        self.assertEqual([self.rested(30, True, talking=True), self.rested(61, True, talking=True)], [False, True])  # between two turns of a conversation
 
 
 class SavedInstructions(unittest.TestCase):

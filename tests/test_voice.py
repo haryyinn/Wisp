@@ -83,16 +83,67 @@ class Talking(unittest.TestCase):
         self.api._stand_by()
         self.assertEqual(self.voice.wait.call_count, 2)
 
-    def test_hey_wisp_opens_the_small_chat_and_stops_an_answer(self):
-        self.api._companion = MagicMock()
-        self.api._companion.open_small.return_value = True
-        with self.api._answering, patch.object(main, "AppKit") as mac:
-            mac.NSApplication.sharedApplication.return_value.isActive.return_value = False
+    def call(self):
+        """Someone says "Hey Wisp"."""
+        self.api._companion = self.api._companion or MagicMock()
+        self.api._model.cancelled.is_set.return_value = False
+        with patch.object(main.AppHelper, "callAfter"):
             self.api._voice_news("called", {})
+
+    def test_hey_wisp_starts_a_conversation_and_stops_an_answer(self):
+        with self.api._answering:
+            self.call()
         self.api._model.cancel.assert_called_once()
         self.assertIn('"event": "listening", "small": true', self.told()[-1])
+        self.api._companion.open_small.assert_called_once()
+        self.api._window.show.assert_not_called()  # the chat window stays where it is
         self.api._voice_news("heard", {"text": ""})  # nobody asked anything, so it ends without a message
         self.assertIn('"event": "cancelled"', self.told()[-1])
+        self.assertFalse(self.api._talking)
+        self.api._companion.close_small.assert_called_once()
+
+    def test_a_conversation_goes_back_and_forth_in_one_chat_until_goodbye(self):
+        self.call()
+        with patch.object(main.agent, "answer", side_effect=lambda *_: iter([("text", "Sure.")])) as answer:
+            for turn, words in enumerate(("Why is the sky blue?", "And at night?"), 1):
+                self.api._voice_news("heard", {"text": words})
+                self.assertTrue(self.api._answering.acquire(timeout=2))
+                self.api._answering.release()
+                self.api._voice_news("said", {})
+                self.assertEqual(self.voice.listen.call_count, turn)  # the user's turn, without "Hey Wisp"
+            self.assertEqual(answer.call_args.args[2:3] + answer.call_args.args[4:], ("talk", True))
+            self.api._voice_news("heard", {"text": "Okay, thank you, bye."})
+            self.assertEqual(answer.call_count, 2)
+        self.assertFalse(self.api._talking)
+        self.assertEqual([message["content"] for message in store.messages(self.api._talk_chat)], ["Why is the sky blue?", "Sure.", "And at night?", "Sure."])
+        self.assertFalse([script for script in self.told() if '"text": "And at night?"' in script])  # the page must not send it as well
+
+    def test_goodbye_is_only_goodbye(self):
+        for words in ("Stop.", "Thanks!", "No, that's all, thank you.", "Okay, bye.", "Never mind.", "Goodbye, Wisp."):
+            self.assertTrue(main.GOODBYE.fullmatch(words), words)
+        for words in ("Stop the music.", "No, the other one.", "Thank Ravi for me.", "Okay.", "What is nothing?", "That's all wrong."):
+            self.assertFalse(main.GOODBYE.fullmatch(words), words)
+
+    def test_nothing_said_in_a_conversation_answers_a_card(self):
+        self.call()
+        self.api._doing, self.api._decision = "waiting", main.Future()
+        for words in ("Yes, do it", "No", "Stop"):
+            self.api._voice_news("heard", {"text": words})
+        self.assertFalse(self.api._decision.done())
+        self.assertEqual(store.list_chats(""), [])
+
+    def test_a_click_or_typing_in_a_chat_ends_the_conversation(self):
+        for end in (self.api.close_small, self.api.listen, lambda: self.api.send(None, "", "quick"), self.api.end_talk):
+            self.call()
+            end()
+            self.assertFalse(self.api._talking)
+        self.assertIn(self.voice.cancel.call_count, (4, 5))
+
+    def test_without_a_spoken_answer_it_is_the_users_turn_at_once(self):
+        self.api.change_voice("speak", False)
+        self.call()
+        self.answer([("text", "Hi.")])
+        self.voice.listen.assert_called_once()
 
     def test_when_the_microphone_got_stuck_it_waits_before_it_tries_again(self):
         with patch.object(main.threading, "Timer") as later:
@@ -140,6 +191,7 @@ class Talking(unittest.TestCase):
         self.voice.hush.assert_called()
 
     def test_it_listens_again_only_if_the_user_wants_that_and_stops_when_nothing_is_said(self):
+        self.api.change_voice("hands_free", False)
         self.api._voice_news("said", {})
         self.voice.listen.assert_not_called()
         self.api.change_voice("hands_free", True)
@@ -349,8 +401,8 @@ class Hearing(unittest.TestCase):
 
     def test_it_closes_when_the_question_is_complete(self):
         loud, quiet = 9000, 0
-        self.assertEqual(self.closes_after((1, quiet), (2, loud), (3, quiet)), 4.1)
-        self.assertEqual(self.closes_after((1, loud), (0.9, quiet), (1, loud), (3, quiet)), 4.0)  # a short pause is not the end
+        self.assertEqual(self.closes_after((1, quiet), (2, loud), (3, quiet)), 3.8)
+        self.assertAlmostEqual(self.closes_after((1, loud), (0.7, quiet), (1, loud), (3, quiet)), 3.5, delta=0.11)  # a short pause is not the end
         self.assertEqual(self.closes_after((20, quiet)), 8.0)
         self.assertIsNone(self.closes_after((1, loud), (3, quiet), held=True))
         self.assertAlmostEqual(self.closes_after((70, loud), held=True), 60, delta=0.1)

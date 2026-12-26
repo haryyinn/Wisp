@@ -249,3 +249,10 @@ dialog > div:last-child { display: flex; justify-content: space-between; margin-
 .small #talk { margin: 0 4px 0 0; }
 .small #send { min-width: 0; padding: 4px 13px; border-radius: 99px; }
 .small #send:not(.stop) { background: var(--name); color: #fff; }
+
+/* While talking: the latest words only, like a caption. Cards and files to choose from still show. */
+.talk :is(#bubble-bar, #box, #welcome, .step, .waiting) { display: none; }
+.talk #messages > :not(:nth-last-child(-n + 2)) { display: none; }
+.talk .message.user { max-width: none; margin: 0 0 6px; padding: 0; background: none; color: var(--muted); font-size: 12px; }
+.talk .message { margin-bottom: 4px; }
+.talk #listening, .talk #listening[hidden] { display: flex; margin: 0; }

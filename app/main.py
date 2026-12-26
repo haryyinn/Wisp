@@ -1,9 +1,11 @@
 """Opens the Wisp window and connects it to the model and saved chats."""
 
 import json
+import re
 import secrets
 import subprocess
 import threading
+import time
 from concurrent.futures import Future
 from pathlib import Path
 
@@ -23,6 +25,10 @@ from voice import OWN, VOICES, Reader, Voice
 
 PAGE = Path(__file__).resolve().parent / "ui" / "index.html"
 THEMES = {"system": None, "light": AppKit.NSAppearanceNameAqua, "dark": AppKit.NSAppearanceNameDarkAqua}
+FILLER = r"(?:ok|okay|no|nope|great|cool|wisp|well|so much|a lot|for now)"
+BYE = r"(?:stop|stop listening|bye|goodbye|good night|that's (?:all|it)|that is all|nothing|never ?mind|no|nope|thanks|thank you)"
+GOODBYE = re.compile(rf"\W*(?:{FILLER}\W+)*{BYE}(?:\W+(?:{FILLER}|{BYE}))*\W*", re.I)
+SAME_TALK = 600  # seconds in which "Hey Wisp" carries on with the last conversation
 LONGEST = {"call_me": 40, "my_name": 40, "tone": 20, "extra": tools.MOST_FACTS}  # letters; the model reads these before every chat
 
 
@@ -38,6 +44,7 @@ class Api:
         self._model = Model(self._set_status)
         self._voice, self._small_asked = Voice(self._voice_news), False
         self._continuing = False  # whether the microphone opened by itself after a spoken answer
+        self._talking, self._talk_chat, self._talked = False, None, 0  # a conversation that began with "Hey Wisp"
 
     def status(self):
         return self._status
@@ -82,6 +89,8 @@ class Api:
         self._now("waiting")
         self._voice.cancel()  # from here until the click nothing is heard
         self._send_to_page("card", chat_id=chat_id, piece={**card, "id": self._card_id})
+        if self._talking and not self._small_asked:  # there is no creature to show it next to
+            self._show_chat(chat_id)
         if reader:
             reader.add("\nI need your click on the screen for this.\n")
         agreed = self._decision.result()
@@ -94,6 +103,7 @@ class Api:
         """The user pressed the microphone. Talking interrupts an answer, but never touches an approval card."""
         if store.settings()["voice"] != "on" or self._doing == "waiting":
             return
+        self.end_talk()
         self._voice.hush()
         if self._answering.locked():
             self.stop()
@@ -123,12 +133,21 @@ class Api:
                 return self._voice.cancel()
             if self._answering.locked():
                 self.stop()
-            self._small_asked, self._continuing = self._come(), True
-            self.wake()
+            self._start_talk()
             event = "listening"
-        if event == "said" and store.settings()["hands_free"] == "on" and not self._answering.locked():
-            self._continuing = True
-            self._voice.listen(self._names())  # the user's turn again
+        if event == "heard" and self._talking and self._doing != "waiting":  # not even a spoken no answers a card
+            if details["text"] and not GOODBYE.fullmatch(details["text"]):
+                return self._answer_aloud(details["text"])
+            self.end_talk()
+            event = "cancelled"
+        if event == "said" and not self._answering.locked():
+            if store.settings()["hands_free"] == "on":
+                self._continuing = True
+                self._voice.listen(self._names())  # the user's turn again
+            elif self._talking:
+                self._leave_talk()
+        if event in ("problem", "off") and self._talking:
+            self._leave_talk()
         if event == "heard" and not details["text"] and self._continuing:
             event = "cancelled"  # nothing more to say, so the conversation is over
         if self._companion and event != "level":
@@ -149,15 +168,49 @@ class Api:
         if self._window and chosen["voice"] == chosen["wake"] == "on" and self._doing != "waiting":
             self._voice.wait(self._names())
 
-    def _come(self):
-        """Someone called, so show a chat: the one in front, or else the small one. Returns whether it is the small one."""
-        if AppKit.NSApplication.sharedApplication().isActive():
-            return False
-        if self._companion and self._companion.open_small():
-            return True
+    # ---------- Talking after "Hey Wisp": beside the creature, without a chat window ----------
+
+    def _start_talk(self):
+        self._small_asked = bool(self._companion and self._companion.open_small())
+        self._talking = self._continuing = self._model.talking = True
+        if time.monotonic() - self._talked > SAME_TALK:
+            self._talk_chat = None
+        self._send_to_page("talk", on=True)
+        AppHelper.callAfter(lambda: AppKit.NSSound.soundNamed_("Pop").play())  # it heard you
+        self.wake(self._talk_chat)
+
+    def _answer_aloud(self, text):
+        self._send_to_page("voice", event="answering", small=self._small_asked)
+        sent = self._ask(self._talk_chat, text, "talk", aloud=True)
+        if "error" in sent:
+            self._send_to_page("voice", event="problem", small=self._small_asked, text=sent["error"])
+            self._leave_talk()
+        else:
+            self._talk_chat = sent["chat_id"]
+        self._stand_by()  # "Hey Wisp" interrupts it
+
+    def _leave_talk(self):
+        """The conversation is over, but what is on screen stays there. It is an ordinary chat from now on."""
+        self._talking = self._model.talking = False
+        self._talked = time.monotonic()
+        self._send_to_page("talk", on=False)
+
+    def end_talk(self):
+        """The user said goodbye, said nothing more, or pressed End."""
+        if self._talking:
+            self._leave_talk()
+            if self._answering.locked():
+                self.stop()
+            self._voice.cancel()
+            self._voice.hush()
+            if self._companion:
+                self._companion.close_small()
+            self._stand_by()
+
+    def _show_chat(self, chat_id):
+        self._window.run_js(f"showChat({json.dumps(chat_id)})")
         self._window.restore()
         self._window.show()
-        return False
 
     def hush(self):
         self._voice.hush()
@@ -182,6 +235,11 @@ class Api:
             self._voice.end()
 
     def send(self, chat_id, text, mode, aloud=False):
+        """The user sent this from a chat."""
+        self.end_talk()
+        return self._ask(chat_id, text, mode, aloud)
+
+    def _ask(self, chat_id, text, mode, aloud):
         """Save the message and start answering. The answer arrives through receive() in app.js, and is also spoken if the user spoke."""
         self._voice.hush()
         text = text.strip()
@@ -189,13 +247,15 @@ class Api:
             return {"error": "Type a message first."}
         if len(text.encode()) > agent.MAX_BYTES:
             return {"error": "That message is too long for the model. Try splitting it into parts."}
-        if not self._answering.acquire(blocking=False):
+        if not self._answering.acquire(timeout=3 if self._model.cancelled.is_set() else 0):  # an answer that was just stopped is nearly gone
             return {"error": "Still answering. Stop the current answer first."}
         try:
             self._model.cancelled.clear()
             chat_id = chat_id or store.new_chat(" ".join(text.split())[:60])
             store.add_message(chat_id, "user", text)
             self._now("thinking")
+            if self._talking:
+                self._send_to_page("asked", chat_id=chat_id)
             threading.Thread(target=self._answer, args=(chat_id, mode, aloud is True), daemon=True).start()
         except Exception:
             self._now(None)
@@ -206,6 +266,8 @@ class Api:
     def _answer(self, chat_id, mode, aloud):
         text, error = "", None
         reader = self._reader() if aloud else None
+        if reader:
+            self._voice.warm()
         try:
             for kind, piece in agent.answer(self._model, store.messages(chat_id), mode, lambda card: self._approve(chat_id, card, reader), aloud):
                 if reader and not self._model.cancelled.is_set():
@@ -240,6 +302,8 @@ class Api:
             reader.add(f"\n{error or ''}\n")
             self._voice.end()
         self._send_to_page("done", chat_id=chat_id, error=error)
+        if self._talking and not reader and not self._model.cancelled.is_set():
+            self._voice_news("said", {})  # nothing is spoken, so it is the user's turn already
 
     def activity(self):
         return store.activity()
@@ -285,6 +349,11 @@ class Api:
             store.save_setting("theme", theme)
             AppHelper.callAfter(_use_theme)
 
+    def change_asking(self, always):
+        """Whether every action needs a click, or only what the user did not ask for."""
+        store.save_setting("ask", "on" if always is True else "off")
+        self._send_to_page("settings")
+
     def change_internet(self, on):
         store.save_setting("internet", "on" if on is True else "off")
         self._send_to_page("settings")
@@ -328,12 +397,11 @@ class Api:
 
     def open_full(self, chat_id):
         """Carry on in the main window with the chat from the small one."""
-        self._window.run_js(f"showChat({json.dumps(chat_id)})")
         self.close_small()
-        self._window.restore()
-        self._window.show()
+        self._show_chat(chat_id)
 
     def close_small(self):
+        self.end_talk()
         if self._small_asked:  # do not listen or talk on without a window
             self._voice.cancel()
             self._voice.hush()

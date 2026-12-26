@@ -1,0 +1,49 @@
+"""Everyday requests that need no model. Run with: uv run python -m unittest discover tests"""
+
+import json
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+
+import actions
+import agent
+import shortcuts
+import store
+
+
+@patch.object(actions, "_apps", lambda: [Path(f"/Applications/{name}.app") for name in ("Google Chrome", "Notes", "System Settings")])
+class Shortcuts(unittest.TestCase):
+    def test_clear_requests(self):
+        for asked, tool, inputs in (
+            ("Open YouTube and search for lo-fi beats.", "open_website", {"site": "youtube", "search": "lo-fi beats", "browser": ""}),
+            ("Hey, can you open Chrome, open YouTube and search up rain sounds?", "open_website", {"site": "youtube", "search": "rain sounds", "browser": "chrome"}),
+            ("Search Google for train times, please.", "open_website", {"site": "google", "search": "train times", "browser": ""}),
+            ("Play Yellow by Coldplay on YouTube", "open_website", {"site": "youtube", "search": "Yellow by Coldplay", "browser": ""}),
+            ("Open my official mail.", "open_mail", {"account": "official"}),
+            ("open my personal email for me", "open_mail", {"account": "personal"}),
+            ("Open the Notes app.", "open_app", {"name": "Notes"}),
+            ("Open Chrome.", "open_app", {"name": "Google Chrome"}),
+        ):
+            self.assertEqual(shortcuts.understand(asked)[:2], (tool, inputs), asked)
+
+    def test_everything_else_goes_to_the_model(self):
+        for asked in ("Open my official mail and look for the invoice from Ravi.", "Open YouTube and search for lofi and then open my mail.", "Open the report I made yesterday.",
+                      "Don't open YouTube.", "YouTube", "Why is Google so big?", "Open Chrome and Notes.", "Remind me to open YouTube.", "Find my notes in Google.",
+                      "Open YouTube and play the first video.", "Open Spreadsheet", ""):  # fmt: skip
+            self.assertIsNone(shortcuts.understand(asked), asked)
+
+    def test_the_model_is_not_needed_unless_it_fails(self):
+        model = MagicMock()
+        with patch.object(store, "settings", lambda: dict(store.SETTINGS)), patch.object(actions.subprocess, "run") as opened:
+            news = list(agent.answer(model, [{"role": "user", "content": "Open YouTube and search for rain."}], "talk", MagicMock(return_value=False), True))
+        model.reply.assert_not_called()
+        self.assertEqual(opened.call_args.args[0][-1], "https://www.youtube.com/results?search_query=rain")
+        self.assertEqual(news[-1], ("text", "Here's rain on YouTube."))
+        self.assertEqual(json.loads(news[0][1]["arguments"])["search"], "rain")
+
+
+if __name__ == "__main__":
+    unittest.main()

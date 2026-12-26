@@ -1,7 +1,7 @@
-"""Things that change something on the Mac. Every one needs a click before it happens.
+"""Things that change something on the Mac.
 
 Each action checks the request, then returns two things: a card showing exactly what
-will happen, and a function that does it. The function runs only if the user approves.
+will happen, and a function that does it. tools.py decides whether the user has to click first.
 """
 
 import difflib
@@ -42,9 +42,19 @@ def card(title, detail, note, button):
     return {"title": visible(title), "detail": visible(detail), "note": note, "button": button}
 
 
+def _apps():
+    return [app for folder in APP_FOLDERS if folder.is_dir() for app in folder.glob("*.app")]
+
+
+def installed(name):
+    """The full name of the app the user means, or nothing if none is called exactly that."""
+    wanted = {"chrome": "google chrome", "settings": "system settings"}.get(name.lower(), name.lower())
+    return next((app.stem for app in _apps() if app.stem.lower() == wanted), None)
+
+
 def open_app(name):
     wanted = name.lower().removesuffix(".app").strip()
-    apps = [app for folder in APP_FOLDERS if folder.is_dir() for app in folder.glob("*.app")]
+    apps = _apps()
     matches = [app for app in apps if app.stem.lower() == wanted] or [app for app in apps if wanted and wanted in app.stem.lower()]
     if len(matches) != 1:
         found = ", ".join(app.stem for app in matches[:8])

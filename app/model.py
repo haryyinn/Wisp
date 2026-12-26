@@ -22,9 +22,9 @@ PID_FILE = DATA / "model.pid"
 # The best settings from the milestone 0 tests (see docs/PRD.md, section 3).
 SERVER_OPTIONS = ["-ngl", "99", "-c", "8192", "-np", "1", "-ub", "128", "--cache-ram", "0", "--no-ui", "--offline"]
 SAMPLING = {"temperature": 1.0, "top_p": 1.0, "top_k": 0, "min_p": 0.0}
-EFFORT = {"quick": "low", "think": "high"}
-THINKING_TOKENS = {"quick": 60, "think": 1500}  # without a limit it can silently count every word
-MAX_REPLY_TOKENS = 3000
+EFFORT = {"talk": "low", "quick": "low", "think": "high"}
+THINKING_TOKENS = {"talk": 0, "quick": 0, "think": 1500}  # without a limit it can silently count every word
+MAX_REPLY_TOKENS = {"talk": 400, "quick": 3000, "think": 3000}
 IDLE_SECONDS = 60  # then it gives its 10 GB back. Waking takes 2 to 5 seconds and starts at the first letter
 IDLE_SECONDS_WHEN_FULL = 10  # when other apps are short of memory
 
@@ -51,6 +51,7 @@ class Model:
         self.lock = threading.Lock()  # held while starting, answering or unloading
         self.cancelled = threading.Event()
         self.last_used = time.time()
+        self.talking = False  # during a conversation it stays awake between the turns, even when memory is short
         self._stop_leftover()
         threading.Thread(target=self._unload_when_idle, daemon=True).start()
 
@@ -185,16 +186,16 @@ class Model:
         finally:
             connection.close()
 
-    def _stream(self, messages, mode, tools, limit=MAX_REPLY_TOKENS):
+    def _stream(self, messages, mode, tools, limit=None):
         if self.cancelled.is_set():
             return
         body = {
             "messages": messages,
             "stream": True,
-            "max_tokens": limit,
+            "max_tokens": limit or MAX_REPLY_TOKENS[mode],
             "reasoning_effort": EFFORT[mode],
             "thinking_budget_tokens": THINKING_TOKENS[mode],
-            "reasoning_budget_message": "\n\nThat is enough thinking. I will answer now.",
+            "reasoning_budget_message": "\n\nThat is enough thinking. I will answer now." if mode == "think" else "Ok.",  # with no words at all here it never answers
             "tools": list(tools),
             **SAMPLING,
         }
@@ -255,7 +256,7 @@ class Model:
 
     def _rest(self):
         """Give the memory back when it has not been needed for a while."""
-        wait = IDLE_SECONDS_WHEN_FULL if self.process and _memory_is_short() else IDLE_SECONDS
+        wait = IDLE_SECONDS_WHEN_FULL if self.process and not self.talking and _memory_is_short() else IDLE_SECONDS
         if self.process and time.time() - self.last_used > wait and self.lock.acquire(blocking=False):
             try:
                 if time.time() - self.last_used > wait:

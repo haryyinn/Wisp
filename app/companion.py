@@ -41,7 +41,7 @@ LEAP = 0.1  # how high it jumps to catch a berry, compared with its height
 LYING = 0.09  # how much lower it is while it sleeps
 MOUTH = 0.83, 0.64  # how far across and down the drawing its mouth is, the same for every creature
 HEAD = 0.73  # how far across the drawing its head is, the same for every creature
-BUBBLE_WIDTH, SHORTEST, TALLEST = 348, 140, 480  # the speech bubble, in points
+BUBBLE_WIDTH, SHORTEST, TALLEST = 348, 90, 480  # the speech bubble, in points
 STROKE = 0.06  # how far the pointer must travel for one stroke, compared with the creature's height
 
 
@@ -474,7 +474,7 @@ class Companion:
             self._stay_up()
             self._react("startled" if asleep else "hop")
             if self._bubble.isVisible():
-                self._bubble.orderOut_(None)
+                self._bubble_page.evaluateJavaScript_completionHandler_("void api.close_small()", None)  # like its own ×, which also ends listening
             else:
                 self._place_bubble()
                 self._bubble.makeKeyAndOrderFront_(None)

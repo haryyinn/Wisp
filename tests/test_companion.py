@@ -81,11 +81,11 @@ class Settings(unittest.TestCase):
 
     def click(self, status, small_is_open):
         self.pet._status, self.pet._grip, self.pet._moved, self.pet._bubble = status, (0, 0), False, MagicMock()
-        self.pet._awake_until = 0
+        self.pet._awake_until, self.pet._bubble_page = 0, MagicMock()
         self.pet._bubble.isVisible.return_value = small_is_open
         with patch.multiple(self.pet, _react=MagicMock(), _place_bubble=MagicMock()):
             self.pet._let_go(1)
-            return self.pet._react.call_args.args[0], self.pet._bubble.makeKeyAndOrderFront_.called, self.pet._bubble.orderOut_.called
+            return self.pet._react.call_args.args[0], self.pet._bubble.makeKeyAndOrderFront_.called, "close_small" in str(self.pet._bubble_page.mock_calls)
 
     def test_a_click_opens_and_closes_the_small_chat(self):
         self.assertEqual(self.click("ready", False), ("hop", True, False))

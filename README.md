@@ -47,19 +47,22 @@ uv run python app/main.py
 - Return sends, Shift+Return adds a line, Esc stops an answer.
 - **Folders** (bottom left) sets where it may look. It sees nothing until you add one. You can allow your whole home folder: passwords, mail, messages and browser data stay off limits.
 - It can **search the web and read pages**. Ask "what's the weather in London?" or "what does this page say?". It asks first if a search would include something from your files or chats. Settings has a switch that turns the internet off.
-- **"Hey Wisp":** say it, then your question, in one go or after a short pause. If another app is in front, the speech bubble opens. For this the microphone stays on while Wisp is open, and macOS shows its orange dot. Only the first second after a pause is checked, on this Mac, and forgotten at once. Settings, Voice, turns it off. It starts to work after you have allowed the microphone once.
+- **"Hey Wisp"** starts a conversation. Say it, then what you want, in one go or after a short pause. The creature listens, answers aloud, and listens again, so you just keep talking. A small bubble shows the latest words. There is no chat window to type in, but the conversation is saved with your other chats.
+- **End the conversation** with "thanks", "bye" or "that's all", by saying nothing for 8 seconds, or with End, Esc or a click on the creature. Say "Hey Wisp" while it is thinking to interrupt it.
+- For "Hey Wisp" the microphone stays on while Wisp is open, and macOS shows its orange dot. Only the first second after a pause is checked, on this Mac, and forgotten at once. Settings, Voice, turns it off. It works once you have allowed the microphone.
 - **Talk to it:** click the microphone, speak, and stop. It notices when you have finished and answers aloud. Or hold the button while you speak, if you like long pauses. This also works in the speech bubble. The first time, macOS asks whether Wisp may use the microphone.
 - **Cancel:** click Cancel or press Esc at any moment, even while the microphone is still starting. Nothing you said is then used. Click the microphone again if you are done but others keep talking.
 - **Interrupt it:** press Quiet, Esc or the microphone, or just start typing. It cannot hear you while it is speaking, so talking over it does nothing.
-- **Voice settings:** switch voice off completely, keep answers silent, choose one of six voices, or have it listen again after each answer.
+- **Voice settings:** switch voice off completely, keep answers silent, choose one of six voices, or have it stop listening after each answer.
 - Your voice stays on this Mac. It is turned into text here, never saved as a recording, and the part that listens has no internet access. An approval card always needs a click: saying "yes" does nothing.
-- **Websites:** "open Chrome, open YouTube and search for lofi beats". The card shows the exact address first. Settings has your browser of choice.
+- **Websites:** "open Chrome, open YouTube and search for lofi beats". Clear requests like this happen at once, without the model. Settings has your browser of choice.
 - **Mail:** "open my official mail and find the one from Priya about the invoice". It opens in your browser, where you are signed in, already searched. Put your official and personal address in Settings. Wisp cannot read your mail. Outlook has no search link, so there it opens the inbox and tells you what to type.
 - **Whiteboard:** "draw a flowchart of how an order gets delivered", "make a mind map", "draw a bar chart". Then drag, rename, connect, sketch or erase, and save it as a picture. Changes you make by hand are lost when you close it, unless you save the picture.
 - **Tasks and calendar:** "remind me to call the supplier tomorrow at 5pm", "what's on today?", "tick it off", "put a meeting in my calendar on Friday at 10". It uses Apple Reminders and Calendar. It reads all of them, but adds and ticks off only in its own list and calendar, both named Wisp. Unfinished tasks keep coming back until they are done.
 - **"Remember that…"** keeps a fact for good. You can see, change and delete these in Settings, under "Anything else I should know?". They also help it spell names it hears.
 - Say "open…" to open a file. If several are close, click the one you want.
-- Anything that changes your Mac shows a card first. Nothing happens until you click its button. Return never approves.
+- **It does what you ask straight away** and tells you what it did. Deleted and changed files leave the old version in the Trash.
+- **It still asks for a click** if it has read a file, a web page or your calendar in this chat and then wants to do something you did not say yourself, because text in there could try to steer it. Opening an app, tasks and events never need one. To get a card for every action, switch on "Ask me before every action" in Settings. Return never approves a card.
 - **Activity** (bottom left) lists what it did, what was refused and what you turned down. Deleting a chat does not clear it.
 - It remembers across all your chats. Before answering, it looks for earlier messages that share words with your question, so mention the subject ("my jackets supplier", not "that guy"). A grey "Remembered…" line shows exactly what it used. Deleting a chat makes it forget that chat.
 - The first time, you choose a companion: **Tumbri**, **Pyrel** or **Aqualin**. It appears at the bottom right of your desktop and shows what Wisp is doing. Drag it anywhere, right-click for sizes and Hide.
@@ -67,7 +70,7 @@ uv run python app/main.py
 - **Click the creature** and a speech bubble opens over its head to talk in. Click again, press Esc or × to close it. It shows the same chats as the full window. Double-click opens the full window. Stroke it up and down, without pressing, to pet it. Clicking it while it sleeps startles it.
 - **Feed it:** drag the berry from the menu bar onto the desktop and let go to throw it, or click the berry to toss one. The creature goes to get it.
 - Click a grey line such as "Read orders.xlsx" to see exactly what it found.
-- The model uses about 9.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes 2 to 5 seconds. The first time each day, or after you change the folders or how it talks, it takes up to 30.
+- The model uses about 9.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes 2 to 5 seconds. The first time, or after an update or a change to the folders or how it talks, it takes up to 30. During a conversation it stays awake.
 
 ## What is where
 
@@ -76,7 +79,8 @@ uv run python app/main.py
 | `app/main.py` | Opens the window and connects the parts |
 | `app/agent.py` | Handles one request: asks the model, runs tools, repeats |
 | `app/tools.py` | Calculator, earlier chats, and finding, listing, reading and opening files |
-| `app/actions.py` | Everything that changes something, each behind an approval card |
+| `app/actions.py` | Everything that changes something, and the card that shows it |
+| `app/shortcuts.py` | Clear everyday requests that need no model |
 | `app/plans.py` | Reminders, calendar, and understanding dates |
 | `app/board.py` | The whiteboard window, and turning lines of text into boxes and arrows |
 | `app/web.py` | Searches the web and reads public pages |

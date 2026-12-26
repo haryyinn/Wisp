@@ -108,6 +108,10 @@
       <fieldset class="choices" id="tones"><legend>How should I sound?</legend></fieldset>
       <label>Anything else I should know? <textarea name="extra" rows="3" maxlength="800" placeholder="For example: I'm a student. Keep it short. No emoji."></textarea></label>
     </form>
+    <h3>Asking first</h3>
+    <div class="row"><label><input type="checkbox" id="ask"> Ask me before every action</label></div>
+    <p>When this is off, I do what you ask straight away and tell you what I did. Deleted files go to the Trash. I still ask for a click if I have just read a file, a web page or your calendar and want to do something you did not say yourself.</p>
+
     <h3>Internet</h3>
     <div class="row"><label><input type="checkbox" id="internet"> Let me look things up online</label></div>
     <p>Search words go to You.com, and websites see a visit from your Mac. If I have looked at your files or other chats, I show you the search words first, unless you typed them yourself.</p>
@@ -124,11 +128,11 @@
     <div class="row"><label><input type="checkbox" id="voice"> Let me talk to Wisp</label></div>
     <div class="row"><label><input type="checkbox" id="wake"> Listen for "Hey Wisp"</label></div>
     <div class="row"><label><input type="checkbox" id="speak"> Answer aloud when I ask aloud</label></div>
-    <div class="row"><label><input type="checkbox" id="hands_free"> Listen again after each spoken answer</label></div>
+    <div class="row"><label><input type="checkbox" id="hands_free"> Keep the conversation going: listen again after each answer</label></div>
     <div class="row"><label>Voice <select id="speaker"></select></label><button type="button" id="try-voice">Hear it</button></div>
     <p>To hear "Hey Wisp", the microphone stays on while Wisp is open, and your Mac shows an orange dot. Turn that off, and it is on only while you see "Listening". What is said is checked on this Mac, never recorded to a file and never sent anywhere. Approval cards always need a click.</p>
 
-    <p>Your settings stay on your Mac. However I sound, I still ask before changing anything.</p>
+    <p>Your settings stay on your Mac.</p>
     <div><span></span><button id="close-settings">Done</button></div>
   </dialog>
 

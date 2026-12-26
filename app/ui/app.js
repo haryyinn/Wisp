@@ -192,8 +192,11 @@ function receive(event) {
     personalise();
   } else if (event.kind === "voice") {
     if (event.small === small) hear(event);
+  } else if (event.kind === "talk") {
+    if (small) talk(event.on);
   } else {
-    if (!live) { // the question was asked in the other window
+    if (event.kind === "asked" && talks()) openChat = event.chat_id;
+    if (!live) { // the question was asked in the other window, or aloud
       startLive(event.chat_id);
       if (openChat === event.chat_id) showChat(openChat);
     }
@@ -206,7 +209,7 @@ function receive(event) {
       live.stage = "Working";
     } else {
       if (event.kind === "step") addStep(event.piece);
-      else live.text += event.piece;
+      else if (event.kind === "text") live.text += event.piece;
       live.stage = live.text ? "Writing" : "Thinking";
     }
     if (!live.waitingToDraw) {
@@ -253,6 +256,7 @@ function finish({ chat_id, error }) {
 
 function drawStatus() {
   find("status").textContent = live && (live.card || modelStatus === "ready") ? live.stage : STATUS[modelStatus];
+  if (talks()) find("listening-text").textContent = talking || (speaking ? "Talking" : live?.card ? "Click to answer" : live ? (modelStatus === "ready" ? "Thinking" : "Waking up") : "");
   find("send").textContent = live ? "Stop" : "Send";
   find("send").classList.toggle("stop", Boolean(live));
 }
@@ -262,6 +266,16 @@ function notify(text) {
 }
 
 // ---------- Voice ----------
+
+const talks = () => document.body.classList.contains("talk"); // the bubble shows only the latest words, and nothing to type in
+
+function talk(on) {
+  document.body.classList.toggle("talk", on);
+  find("stop-listening").textContent = on ? "End" : "Cancel";
+  if (on) { openChat = null; notify(""); find("messages").replaceChildren(); }
+  else find("listening").hidden = !talking;
+  drawStatus();
+}
 
 let talking = ""; // "", then "Starting", then "Listening" while the microphone is on, then "Writing it down"
 let speaking = false;
@@ -296,6 +310,7 @@ function hear({ event, text, value }) {
   if (["speaking", "said", "hushed", "off"].includes(event)) {
     speaking = event === "speaking";
     find("quiet").hidden = !speaking;
+    drawStatus();
   }
   if (["speaking", "said", "hushed"].includes(event)) return;
   if (event === "heard" && !talking) return; // cancelled while it was being written down
@@ -306,6 +321,7 @@ function hear({ event, text, value }) {
   find("listening").classList.toggle("on", talking === "Listening");
   find("talk").classList.toggle("on", talking === "Listening");
   find("talk").setAttribute("aria-label", talking === "Listening" ? "Done talking" : "Talk");
+  drawStatus();
   if (event === "problem") notify(text);
   if (event === "heard" && !text) notify("I did not hear anything. Try again a little closer to the microphone.");
   if (event === "heard" && text) {
@@ -325,7 +341,7 @@ window.addEventListener("pointerup", () => {
   holding = undefined;
 });
 find("talk").onclick = (event) => { if (!event.detail) talking === "Listening" ? doneTalking() : startTalking(); }; // the keyboard
-find("stop-listening").onclick = stopTalking;
+find("stop-listening").onclick = () => (talks() ? api.end_talk() : stopTalking());
 find("quiet").onclick = () => api.hush();
 for (const name of ["voice", "wake", "speak", "hands_free"]) find(name).onchange = (event) => api.change_voice(name, event.target.checked);
 
@@ -377,7 +393,7 @@ function choice(name, value, label, checked) {
 }
 
 async function showSettings() {
-  const { theme, tone, tones, internet, voice, wake: call, speak, hands_free, speaker, voices, ...chosen } = await api.settings();
+  const { theme, tone, tones, internet, ask, voice, wake: call, speak, hands_free, speaker, voices, ...chosen } = await api.settings();
   find("hands_free").checked = hands_free === "on";
   find("speaker").replaceChildren(new Option("The character's own", "own"), ...voices.map((name) => new Option(name, name)));
   find("speaker").value = speaker;
@@ -385,6 +401,7 @@ async function showSettings() {
   find("wake").checked = call === "on";
   find("speak").checked = speak === "on";
   find("internet").checked = internet === "on";
+  find("ask").checked = ask === "on";
   document.querySelector(`[name=theme][value=${theme}]`).checked = true;
   find("tones").replaceChildren(find("tones").firstElementChild, ...Object.entries(tones).map(([id, label]) => choice("tone", id, label, id === tone)));
   for (const field of [...find("manner").elements, ...find("browsing").elements]) if (field.name in chosen) field.value = chosen[field.name];
@@ -436,6 +453,7 @@ find("settings").onclose = async () => { // closing without choosing keeps the o
 };
 document.querySelectorAll("[name=theme]").forEach((input) => { input.onchange = () => api.change_theme(input.value); });
 find("internet").onchange = (event) => api.change_internet(event.target.checked);
+find("ask").onchange = (event) => api.change_asking(event.target.checked);
 find("play").onclick = (event) => { if (event.target.value) api.play(event.target.value); };
 find("companion-shown").onchange = (event) => api.change_companion("shown", event.target.checked);
 find("companion-on-top").onchange = (event) => api.change_companion("on_top", event.target.checked);
@@ -509,7 +527,8 @@ document.onkeydown = (event) => {
   if (event.metaKey && event.key === "n") { event.preventDefault(); showChat(null); }
   if (event.metaKey && event.key === "f") { event.preventDefault(); find("search").focus(); }
   if (event.metaKey && event.key === "," && !small) { event.preventDefault(); find("settings-button").click(); }
-  if (event.key === "Escape" && talking) stopTalking();
+  if (event.key === "Escape" && talks()) api.end_talk();
+  else if (event.key === "Escape" && talking) stopTalking();
   else if (event.key === "Escape" && live) api.stop();
   else if (event.key === "Escape" && speaking) api.hush();
   else if (event.key === "Escape" && small) api.close_small();

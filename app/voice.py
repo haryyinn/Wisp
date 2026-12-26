@@ -66,6 +66,10 @@ class Voice:
         """Say this after whatever is being said."""
         self._order("say", text=text, speaker=VOICES[voice])
 
+    def warm(self):
+        """An answer is coming, so get the voice ready."""
+        self._order("warm")
+
     def end(self):
         self._order("end", start=False)
 

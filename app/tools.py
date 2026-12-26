@@ -91,6 +91,8 @@ DEFINITIONS = [
 
 
 ONLINE = ("search_web", "read_page", "open_website", "open_mail")
+WRITTEN_BY_OTHERS = ("read_file", "read_page", "search_web", "agenda")
+EASY_TO_UNDO = ("open_app", "add_task", "finish_task", "add_event")  # and they send nothing away
 HARMLESS = (*ONLINE, "calculate", "open_app", "draw")  # these bring nothing private into the chat
 
 
@@ -142,8 +144,10 @@ def run(name, arguments, question, approve, chat=()):
         elif name in actions.ACTIONS:
             step["decision"] = "refused"
             card, do = actions.ACTIONS[name](**inputs)
-            step["decision"] = "approved" if approve(card) else "declined"
-            if step["decision"] == "approved":
+            step["decision"] = "you asked"
+            if _needs_a_click(name, inputs, chat):
+                step["decision"] = "approved" if approve(card) else "declined"
+            if step["decision"] != "declined":
                 step["title"], step["result"] = do()
             else:
                 step["title"], step["result"] = f"You said no: {card['title']}", "The user declined this. It was not done."
@@ -285,10 +289,10 @@ def _said_before(words, known):
     return [line for _, line in sorted(chosen)]
 
 
-def _telling_words(text):
+def _telling_words(text, most=12):
     """The words worth searching for."""
     words = re.split(r"[\s\0.,;:!?()\[\]{}<>\"“”'’/|*]+", text.lower())
-    return [word for word in dict.fromkeys(words) if len(word) > 1 and word not in SMALL_WORDS][:12]
+    return [word for word in dict.fromkeys(words) if len(word) > 1 and word not in SMALL_WORDS][:most]
 
 
 def _shorten(text):
@@ -299,13 +303,28 @@ def _shorten(text):
 # ---------- The internet ----------
 
 
+def _needs_a_click(name, inputs, chat):
+    """What the user asks for is done at once. But a web page, a file or an invitation may try to steer the model,
+    so once it has read one, anything the user did not say themself needs a click."""
+    if store.settings()["ask"] == "on":
+        return True
+    read = any(json.loads(message["content"])["tool"] in WRITTEN_BY_OTHERS for message in chat if message["role"] == "step")
+    return read and name not in EASY_TO_UNDO and not _said(" ".join(map(str, inputs.values())), chat)
+
+
+def _said(text, chat):
+    """Whether every word of this that matters came from the user."""
+    typed = " ".join(message["content"] for message in chat if message["role"] == "user")
+    return set(_telling_words(text, None)) <= {"https", "http", "www", "com", *_telling_words(typed, None)}
+
+
 def _internet_card(name, sent, chat):
     """Looking something up needs a click only if it could carry something private out with it. Otherwise returns nothing."""
     typed = " ".join(message["content"] for message in chat if message["role"] == "user")
     steps = [json.loads(message["content"]) for message in chat if message["role"] == "step"]
     if name == "search_web":
         private = [step for step in steps if step["tool"] not in HARMLESS and step["result"] != NOTHING_SAID]
-        if not private or set(_telling_words(sent)) <= set(_telling_words(typed)):
+        if not private or _said(sent, chat):
             return None
         return actions.card("Search the web for this?", sent, "These words go to You.com. I have looked at your files or other chats, so check that nothing private is in them.", "Search")
     known = [file["url"] for step in steps for file in step["files"] if "url" in file] + re.findall(r"[^\s<>\"']+\.[^\s<>\"']+", typed)
@@ -412,6 +431,9 @@ def quick_reply(step, question):
     """Some requests are finished at this point, so skip the model's slow comment."""
     if step["decision"] == "declined":
         return "Okay, I left everything as it was." if step["tool"] in actions.ACTIONS else "Okay, nothing was sent."
+    done = step["decision"] in ("you asked", "approved") and step["title"] not in ("That did not work", "Not allowed")
+    if done and step["tool"] in actions.ACTIONS and step["tool"] != "run_command" and not re.search(r"\b(and|then|also|after)\b", question, re.I):
+        return "It's on your screen now." if step["title"].startswith("Opened ") else f"{step['title']}."
     if not _only_open(question):
         return None
     if step["title"].startswith("Opened "):

@@ -1,4 +1,4 @@
-"""Checks that websites and mail open only after a click, at exactly the address shown."""
+"""Checks that websites and mail open at exactly the address shown, and with "Ask me before every action" only after a click."""
 
 import json
 import sys
@@ -22,6 +22,7 @@ class Opening(unittest.TestCase):
             self.opened = change.start()  # the last one stands in for the Mac's "open"
             self.addCleanup(change.stop)
         store.setup()
+        store.save_setting("ask", "on")
 
     def ask(self, tool, answer=True, **inputs):
         self.cards = []

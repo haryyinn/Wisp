@@ -2,6 +2,49 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · Talking with Wisp, without cards and without a chat window
+
+The user's wishes: do what I say without asking, a real conversation instead of the chat window, and faster answers.
+
+### Decisions
+
+| Wish | What was done |
+|---|---|
+| No approval for what I ask | It is done at once. This replaces the earlier rule that every action needs a click. One case is left: the chat contains a file, web page, web search or calendar, and the action has details the user never said. Text from others could be steering the model there. "Ask me before every action" in Settings brings the old rule back |
+| Not through the chat interface | "Hey Wisp" starts a conversation beside the creature. The bubble shows the latest words only, and the main window stays where it is |
+| Keep talking | It listens again after every answer until "bye", "thanks", "that's all", 8 quiet seconds, End, Esc or a click on the creature |
+| Faster | See below |
+
+### Where the time went
+
+| Cause | Fix |
+|---|---|
+| A short thinking step before every answer | Gone in Quick and in conversations. "Ok." has to close it: with no words there, the model wrote on without ever answering |
+| Clear commands went through the model | `shortcuts.py` recognises them, such as "open YouTube and search for…" |
+| The model was put to sleep between two turns when memory was short | It stays awake during a conversation |
+| The date was in the instructions, so all of them were read again every day (about 25 s) | The date is now in the first message of a chat |
+| It waited 1.1 s to see whether the user had finished | 0.8 s |
+| The voice was loaded when the first sentence was ready | It is loaded while the model writes |
+
+### What was checked
+
+180 automated tests pass, here and in a fresh copy.
+
+| Check | Result |
+|---|---|
+| A recorded five-turn conversation in the finished app with the real model | Worked without a click, a card or the main window, in one saved chat |
+| From the last word to the action, "open YouTube and search for lofi beats" | 1.4 s |
+| From the last word to the spoken answer, with the model awake | 5.3 s for a question, 7.8 s for a reminder |
+| 14 everyday spoken requests and 6 typed ones without the thinking step | All right |
+| "Hey Wisp" on 98 recordings, now with a hint for Whisper | 92 woke it. None of 141 other sentences and noises did |
+| Saying yes, no or stop while a card waits | Nothing happens, only a click counts |
+
+### Found on the way
+
+- The words of a web search or address were compared with the user's words only up to the twelfth. Now all of them are.
+- The model alone needs about 10 GB. With other apps open the Mac ran short of memory, and answers slowed from 14 to about 8 tokens a second. That is now the main limit.
+- Tested with recorded computer voices. The user's own voice, and sound from the loudspeaker, are still to be tried.
+
 ## 26 December 2026 · The microphone really works, "Hey Wisp", and a real app
 
 The first test with a real microphone failed: nothing was recorded and Cancel did nothing. Until then the voice had only been tested with a stand-in microphone, which could not show either fault.
