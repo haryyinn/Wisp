@@ -279,13 +279,15 @@ class Wishes(Actions):
             self.assertFalse(self.do("open_website", "now open YouTube with rain sounds", "read_page", site="https://www.youtube.com", search="rain sounds"))
             self.assertFalse(self.do("open_app", "what is this about?", "read_page", name="Calculator"))  # sends nothing away, easily undone
 
-    def test_changing_a_file_the_user_named_needs_no_card_unless_something_else_is_added(self):
-        typed = "add buy milk to a.txt and call the file b.txt c.txt"
-        self.assertFalse(self.do("write_file", typed, "read_file", path=f"{self.allowed}/a.txt", content="old\nbuy milk"))  # "old" was in it before
-        self.assertTrue(self.do("write_file", typed, "read_file", path=f"{self.allowed}/a.txt", content="old\nbuy milk\nsend money"))
-        self.assertFalse(self.do("move_files", f"{typed} in downloads", "read_file", paths=f"{self.allowed}/b.txt", destination=f"{self.allowed}/c.txt"))
-        self.assertTrue(self.do("move_files", typed, "read_file", paths=f"{self.allowed}/a.txt", destination=str(self.home / "Private")) or self.step["title"] == "Not allowed")
-        self.assertEqual((self.allowed / "a.txt").read_text(), "old\nbuy milk")
+    def test_writing_to_a_file_the_user_named_needs_no_card_unless_it_could_run(self):
+        typed = "add up the costs, put the sum in a.txt and page.html, and call the file b.txt c.txt in downloads"
+        self.assertFalse(self.do("write_file", typed, "read_file", path=f"{self.allowed}/a.txt", content="old\n21500"))
+        self.assertTrue(self.do("write_file", typed, "read_file", path=f"{self.allowed}/page.html", content="<script>steal()</script>"))
+        self.assertTrue(self.do("write_file", typed, "read_file", path=f"{self.allowed}/other.txt", content="21500"))  # the user never said this name
+        self.assertFalse(self.do("move_files", typed, "read_file", paths=f"{self.allowed}/b.txt", destination=f"{self.allowed}/c.txt"))
+        (self.allowed / "secret").mkdir()
+        self.assertTrue(self.do("move_files", typed, "read_file", paths=f"{self.allowed}/c.txt", destination=f"{self.allowed}/secret"))
+        self.assertEqual((self.allowed / "a.txt").read_text(), "old\n21500")
 
     def test_a_secret_cannot_hide_behind_many_words(self):
         typed = "one two three four five six seven eight nine ten eleven twelve thirteen"
