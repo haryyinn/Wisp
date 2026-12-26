@@ -19,7 +19,7 @@ SANDBOX = f"""(version 1)
 (deny network*)
 (deny file-write*)
 (allow file-write* (literal "/dev/null") (subpath "{CACHE}/com.apple.metal"))"""
-ASK = "Allow the microphone for the app that started Wisp in System Settings, Privacy & Security, Microphone. Then try again."
+ASK = "Allow the microphone for Wisp in System Settings, Privacy & Security, Microphone. Then try again."
 FILES = Path(__file__).resolve().parent.parent / "models" / "voice"
 MISSING = "The voice files are not on this Mac yet. README.md says how to get them."
 
@@ -34,10 +34,22 @@ class Voice:
         self._on_event = on_event
         self._engine = None
         self._lock = threading.Lock()
+        self._asked = None  # the press of the button that still counts
 
     def listen(self, names):
         """Open the microphone. It closes when the user has finished speaking. The first time, macOS asks whether it may."""
-        may_listen(lambda allowed: self._order("listen", names=names) if allowed else self._on_event("problem", {"text": ASK}))
+        press = self._asked = object()
+
+        def answer(allowed):
+            if press is self._asked:  # not cancelled, or pressed again, while macOS was asking
+                self._order("listen", names=names) if allowed else self._on_event("problem", {"text": ASK})
+
+        may_listen(answer)
+
+    def wait(self, names):
+        """Listen for "Hey Wisp", if macOS already allows the microphone. This never asks for it."""
+        if FILES.exists() and microphone().authorizationStatusForMediaType_("soun") == 3:
+            self._order("wait", names=names)
 
     def hold(self):
         """The button is being held: do not stop at a pause."""
@@ -47,6 +59,7 @@ class Voice:
         self._order("finish", start=False)
 
     def cancel(self):
+        self._asked = None
         self._order("cancel", start=False)
 
     def say(self, text, voice):
@@ -89,7 +102,7 @@ class Voice:
             if engine is self._engine:
                 self._on_event(event.pop("event"), event)
         if engine is self._engine:
-            self._on_event("off", {})
+            self._on_event("off", {"well": engine.wait() == 0})
 
 
 class Reader:
@@ -172,10 +185,14 @@ def _formula(text):
     return text
 
 
+def microphone():
+    objc.loadBundle("AVFoundation", {}, "/System/Library/Frameworks/AVFoundation.framework")
+    return objc.lookUpClass("AVCaptureDevice")
+
+
 def may_listen(then):
     """macOS answers 3 for yes and 0 when the user was never asked."""
-    objc.loadBundle("AVFoundation", {}, "/System/Library/Frameworks/AVFoundation.framework")
-    device = objc.lookUpClass("AVCaptureDevice")
+    device = microphone()
     allowed = device.authorizationStatusForMediaType_("soun")
     if allowed != 0:
         return then(allowed == 3)

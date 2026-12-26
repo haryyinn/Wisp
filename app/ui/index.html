@@ -54,7 +54,7 @@
             <label title="Slower. Best for maths and harder problems"><input type="radio" name="mode" value="think"><span>Think</span></label>
           </fieldset>
           <button type="button" id="quiet" title="Stop talking (Esc)" hidden>Quiet</button>
-          <button type="button" id="talk" aria-label="Talk" title="Hold to talk, or click and just start talking">
+          <button type="button" id="talk" aria-label="Talk" title="Click and start talking, or hold. Click again when you are done">
             <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
           </button>
           <button id="send" type="submit">Send</button>
@@ -122,10 +122,11 @@
 
     <h3>Voice</h3>
     <div class="row"><label><input type="checkbox" id="voice"> Let me talk to Wisp</label></div>
+    <div class="row"><label><input type="checkbox" id="wake"> Listen for "Hey Wisp"</label></div>
     <div class="row"><label><input type="checkbox" id="speak"> Answer aloud when I ask aloud</label></div>
     <div class="row"><label><input type="checkbox" id="hands_free"> Listen again after each spoken answer</label></div>
     <div class="row"><label>Voice <select id="speaker"></select></label><button type="button" id="try-voice">Hear it</button></div>
-    <p>The microphone is on only while you see "Listening". What you say is written down on this Mac, never recorded to a file and never sent anywhere. Approval cards always need a click.</p>
+    <p>To hear "Hey Wisp", the microphone stays on while Wisp is open, and your Mac shows an orange dot. Turn that off, and it is on only while you see "Listening". What is said is checked on this Mac, never recorded to a file and never sent anywhere. Approval cards always need a click.</p>
 
     <p>Your settings stay on your Mac. However I sound, I still ask before changing anything.</p>
     <div><span></span><button id="close-settings">Done</button></div>

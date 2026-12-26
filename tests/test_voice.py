@@ -44,6 +44,7 @@ class Talking(unittest.TestCase):
         self.voice.listen.assert_not_called()
         self.api.listen()
         self.voice.listen.assert_called_once()
+        self.api._decision.set_result(False)
         self.api.change_voice("voice", False)
         self.voice.quit.assert_called_once()
         self.api.listen()
@@ -62,6 +63,44 @@ class Talking(unittest.TestCase):
         self.voice.cancel.assert_called_once()
         self.voice.listen.assert_not_called()
         self.assertFalse([script for script in self.told() if "approve it" in script])
+
+    def test_it_waits_for_hey_wisp_only_when_the_user_wants_that_and_no_card_is_waiting(self):
+        self.api._voice_news("heard", {"text": "Hello"})
+        self.voice.wait.assert_called_once()
+        self.api._doing = "waiting"
+        self.api._stand_by()
+        self.api._voice_news("called", {})  # said just before the card came
+        self.voice.wait.assert_called_once()
+        self.voice.cancel.assert_called_once()
+        self.assertNotIn("listening", self.told()[-1])
+        self.api._doing = None
+        self.api.change_voice("wake", False)
+        self.api._stand_by()
+        self.voice.wait.assert_called_once()
+        self.api.change_voice("wake", True)
+        self.assertEqual(self.voice.wait.call_count, 2)
+        self.api.change_voice("voice", False)
+        self.api._stand_by()
+        self.assertEqual(self.voice.wait.call_count, 2)
+
+    def test_hey_wisp_opens_the_small_chat_and_stops_an_answer(self):
+        self.api._companion = MagicMock()
+        self.api._companion.open_small.return_value = True
+        with self.api._answering, patch.object(main, "AppKit") as mac:
+            mac.NSApplication.sharedApplication.return_value.isActive.return_value = False
+            self.api._voice_news("called", {})
+        self.api._model.cancel.assert_called_once()
+        self.assertIn('"event": "listening", "small": true', self.told()[-1])
+        self.api._voice_news("heard", {"text": ""})  # nobody asked anything, so it ends without a message
+        self.assertIn('"event": "cancelled"', self.told()[-1])
+
+    def test_when_the_microphone_got_stuck_it_waits_before_it_tries_again(self):
+        with patch.object(main.threading, "Timer") as later:
+            self.api._voice_news("off", {"well": False})
+        later.return_value.start.assert_called_once()
+        self.voice.wait.assert_not_called()
+        self.api._voice_news("off", {"well": True})
+        self.voice.wait.assert_called_once()
 
     def test_the_words_go_to_the_window_that_asked(self):
         self.api.listen(True)
@@ -131,6 +170,12 @@ class Talking(unittest.TestCase):
         self.api.change_voice("speaker", "nobody")
         self.assertEqual(self.api._speaker(), "Emma")
 
+    def test_the_spelling_hint_has_no_stray_dots(self):
+        self.assertEqual(self.api._names(), f"{main.agent.name()}.")
+        store.save_setting("call_me", "Asha")
+        store.save_setting("extra", "Their supplier is Priya.")
+        self.assertEqual(self.api._names(), f"{main.agent.name()}. Asha. Their supplier is Priya.")
+
     def test_closing_the_small_chat_ends_its_conversation(self):
         self.api._companion = MagicMock()
         self.api.close_small()
@@ -138,6 +183,9 @@ class Talking(unittest.TestCase):
         self.api.listen(True)
         self.api.close_small()
         self.voice.cancel.assert_called_once()
+        self.voice.wait.assert_called_once()  # and it hears "Hey Wisp" again
+        self.api.stop_listening()
+        self.assertEqual(self.voice.wait.call_count, 2)
 
     def test_the_model_is_told_it_is_heard_but_the_saved_chat_is_the_same(self):
         model, saved = MagicMock(), [{"role": "user", "content": "What is the plan?"}]
@@ -148,7 +196,7 @@ class Talking(unittest.TestCase):
 
     def test_the_voice_files_know_nothing_about_approvals_or_tools(self):
         for module, allowed in ((voice, {"json", "os", "re", "subprocess", "sys", "threading", "pathlib", "objc"}),
-                                (speech, {"array", "io", "json", "os", "queue", "re", "shutil", "subprocess", "sys", "threading", "time", "wave", "pathlib", "sounddevice", "sherpa_onnx"})):  # fmt: skip
+                                (speech, {"array", "contextlib", "io", "json", "os", "queue", "re", "shutil", "subprocess", "sys", "threading", "time", "wave", "pathlib", "sounddevice", "sherpa_onnx"})):  # fmt: skip
             code = Path(module.__file__).read_text()
             self.assertEqual(set(re.findall(r"^\s*(?:import|from) (\w+)", code, re.M)), allowed)
             self.assertIsNone(re.search(r"[._]decide|_approve|tools\.|actions\.", code))
@@ -161,6 +209,28 @@ class Missing(unittest.TestCase):
             voice.Voice(told).listen("")
         start.assert_not_called()
         told.assert_called_once_with("problem", {"text": voice.MISSING})
+
+
+class Asking(unittest.TestCase):
+    def test_a_press_that_was_cancelled_while_macos_asked_opens_nothing(self):
+        answers = []
+        with patch.object(voice, "may_listen", answers.append), patch.object(voice.Voice, "_order") as order:
+            ear = voice.Voice(MagicMock())
+            ear.listen("")
+            ear.cancel()
+            ear.listen("")
+            for answer in answers:
+                answer(True)
+        self.assertEqual([call.args[0] for call in order.call_args_list], ["cancel", "listen"])
+
+    def test_waiting_for_hey_wisp_never_makes_macos_ask(self):
+        for status, orders in ((0, 0), (2, 0), (3, 1)):
+            device = MagicMock()
+            device.authorizationStatusForMediaType_.return_value = status
+            with patch.object(voice, "FILES", Path(__file__)), patch.object(voice, "microphone", return_value=device), patch.object(voice.Voice, "_order") as order:
+                voice.Voice(MagicMock()).wait("")
+            self.assertEqual(order.call_count, orders)
+            device.requestAccessForMediaType_completionHandler_.assert_not_called()
 
 
 class Reading(unittest.TestCase):
@@ -208,9 +278,10 @@ for name, attempt in dict(save=lambda: pathlib.Path({folder!r}, "recording.wav")
 
 
 class Microphone:
-    """Stands in for the real one: hands over the given sound at once."""
+    """Stands in for the real one: hands over the given sound at once, and goes on until its own thread is told to stop."""
 
     sound = array.array("h")
+    active = False
 
     def __init__(self, callback, blocksize, **_):
         self.callback, self.size = callback, blocksize
@@ -218,9 +289,19 @@ class Microphone:
     def start(self):
         for at in range(0, len(self.sound), self.size):
             self.callback(self.sound[at : at + self.size].tobytes(), self.size, None, None)
+        self.active = True
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self):
+        try:
+            while True:
+                time.sleep(0.01)
+                self.callback(b"", 0, None, None)
+        except speech.sounddevice.CallbackStop:
+            self.active = False
 
     def close(self):
-        pass
+        assert not self.active, "closed from outside, which can hang on a real Mac"
 
 
 @unittest.skipUnless((speech.MODELS / "silero_vad.onnx").exists(), "the voice models are not downloaded")
@@ -230,6 +311,8 @@ class Hearing(unittest.TestCase):
         for change in (
             patch.object(speech.sounddevice, "RawInputStream", Microphone),
             patch.object(speech, "tell", lambda event, **details: self.events.append((event, details))),
+            patch.object(speech, "own_microphone", lambda: None),
+            patch.object(speech, "give_up", lambda: self.events.append(("gave up", {}))),
         ):
             change.start()
             self.addCleanup(change.stop)
@@ -281,11 +364,66 @@ class Hearing(unittest.TestCase):
                 self.assertEqual(self.until("heard"), {"text": "Mail from Priya."})
         self.assertEqual(run.call_args.args[0][-2:], ["--prompt", "Their supplier is Priya."])
 
+    def call(self, *written):
+        """Three seconds of speech after "Hey Wisp" or something else. Whisper writes the given texts, one after another."""
+        loud = lambda block: max(block) > 0.1
+        looked = []
+        detector = lambda: MagicMock(accept_waveform=looked.append, is_speech_detected=lambda: loud(looked[-1]), empty=lambda: True)
+        sound = array.array("h", [level for seconds, level in ((1, 0), (2, 9000), (2, 0), (1, 9000), (2, 0)) for _ in range(int(seconds * speech.RATE))])
+        with patch.object(Microphone, "sound", sound), patch.object(speech, "silero", detector), patch.object(speech, "write_down", side_effect=written) as self.wrote:
+            self.ear.wait()
+            time.sleep(0.6)
+        return [event for event, _ in self.events if event != "level"]
+
+    def test_hey_wisp_and_the_question_in_one_breath(self):
+        self.assertEqual(self.call("Hey Wisp, open", "Hey Wisp, open YouTube."), ["called", "hearing", "heard"])
+        self.assertEqual(self.events[-1][1], {"text": "open YouTube."})
+
+    def test_hey_wisp_alone_leaves_time_for_the_question(self):
+        self.assertEqual(self.call("Hey, Wisp.", "Hey, whisk.", "Open YouTube."), ["called", "hearing", "heard"])
+        self.assertEqual(self.events[-1][1], {"text": "Open YouTube."})
+
+    def test_anything_else_is_forgotten_and_never_leaves_the_voice_process(self):
+        self.assertEqual(self.call("He said hello", "A wisp of smoke"), [])
+        self.assertTrue(self.ear.waiting())
+        self.assertFalse(self.ear.busy())
+        self.assertLess(max(len(call.args[0]) for call in self.wrote.call_args_list), 1.8 * speech.RATE)
+        self.ear.cancel()
+        self.assertEqual(self.events, [])  # it was not listening to the user, so there is nothing to tell
+        self.assertFalse(self.ear.waiting())
+
+    def test_it_does_not_answer_to_its_own_voice(self):
+        self.ear._talking = lambda: True
+        self.assertEqual(self.call(), [])
+        self.wrote.assert_not_called()
+
+    def test_a_microphone_that_hangs_ends_the_process(self):
+        with patch.object(speech, "in_time", lambda _, real=speech.in_time: real(0.05)):
+            stream = MagicMock(close=lambda: time.sleep(0.2), active=False)
+            speech.shut(stream, threading.Event())
+        self.assertEqual(self.events, [("gave up", {})])
+
+    def test_when_the_names_confuse_the_writer_it_tries_again_without_them(self):
+        with patch.object(Microphone, "sound", array.array("h", [9000] * 3 * speech.RATE)), patch.object(speech, "silero", return_value=MagicMock(is_speech_detected=lambda: True)):
+            with patch.object(speech, "write_down", side_effect=[".", "Open YouTube."]) as wrote:
+                self.ear.listen("Tumbri.")
+                self.ear.finish()
+                self.assertEqual(self.until("heard"), {"text": "Open YouTube."})
+        self.assertEqual([call.args[1] for call in wrote.call_args_list], ["Tumbri.", ""])
+
     def test_a_failure_is_told_and_closes_the_microphone(self):
         with patch.object(speech, "silero", side_effect=OSError("no file")):
             self.ear.listen()
             self.assertIn("no file", self.until("problem")["text"])
         self.assertFalse(self.ear.busy())
+
+    def test_the_text_never_comes_before_the_news_that_it_is_being_written(self):
+        for _ in range(20):
+            self.events.clear()
+            self.ear.listen()
+            self.ear.finish()
+            self.until("heard")
+            self.assertEqual([event for event, _ in self.events if event != "level"], ["listening", "hearing", "heard"])
 
     def test_a_cancelled_question_is_forgotten(self):
         self.ear.listen()

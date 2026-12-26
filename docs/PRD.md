@@ -1,6 +1,6 @@
 # Wisp: Product Requirements Document
 
-Version 2.5 · 26 December 2026 · Status: milestones 3 and 4 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
+Version 2.6 · 26 December 2026 · Status: milestones 3 and 4 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
 
 It was called Thalapathy until 26 December 2026.
 
@@ -206,10 +206,12 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 **I. Voice**
 - Click the microphone and speak, or hold it. The words become an ordinary chat message, and the answer is also spoken. Typed questions get silent answers.
 - **Listening:** Silero notices speech and pauses, Whisper (small, English) writes it down. **Speaking:** Kokoro, sentence by sentence while the answer is still being written. Code, tables and long formulas are not read out; it says they are on the screen.
-- The microphone closes 1.1 seconds after you stop, or after 8 seconds without speech. It is on only while "Listening" shows.
+- The microphone closes 1.1 seconds after you stop, or after 8 seconds without speech. Without "Hey Wisp" it is on only while "Listening" shows.
 - Quiet, Esc, typing or the microphone stop it at once. It cannot hear you while it speaks, because it would hear itself.
 - Settings: voice on or off, silent answers, listen again after each answer (off by default), and six voices. Each creature has its own.
-- Not built: a wake word. It needs the microphone on all day, more memory, and a "Hey Wisp" model that does not exist ready-made.
+- **"Hey Wisp"** (built 26 December, on unless switched off in Settings). The microphone then stays on while Wisp is open. Silero notices when someone starts to speak, and Whisper checks only the first 1.2 seconds. No extra model is needed. Waiting takes about 2.4% of one processor core and 33 MB; each check uses Whisper's memory for a third of a second. It uses the Mac's own microphone, so music in a headset keeps its quality.
+- It never waits for "Hey Wisp" while an approval card is showing, and it ignores its own voice.
+- Cancel works at any moment. If macOS gets stuck with the microphone, the voice process ends after 3 seconds, which switches the microphone off for certain.
 
 ### Built-in tools
 
@@ -456,13 +458,13 @@ Each one ends with something you can try. The next starts after you approve it.
 | C4 | Experience and evolution | It evolves from real use, and progress survives a restart |
 | C5 | Living behaviour and the lantern | It walks, stretches and celebrates without getting in the way; throwing the lantern sends it home |
 | C6 | Pyrel and Aqualin families | Each works by adding only a folder of artwork and settings |
-| C7 | Polish | Several monitors, settings and packaging as an app |
+| C7 | Polish | Several monitors and settings |
 | V ✓ | Voice | A spoken question is answered aloud with Wi-Fi off, can be interrupted, and "yes" never approves a card |
 | 4 ✓ | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
 | 5 | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items |
 | 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing |
 | 7 | Claude and ChatGPT import | A question about an old chat is answered with the right chat named; importing twice adds no duplicates |
-| 8 | Polish | Settings and error states (the double-click launcher is done: `make_app.py`) |
+| 8 | Polish | Settings and error states (the app itself is done: `make_app.py`) |
 
 Milestones 0 to 5 already make a useful daily assistant. Mail and chat import build on top of it.
 

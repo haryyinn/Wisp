@@ -87,6 +87,7 @@ class Api:
         agreed = self._decision.result()
         self._send_to_page("decided", chat_id=chat_id, piece="")
         self._now("working" if agreed else "thinking")
+        self._stand_by()
         return agreed
 
     def listen(self, small=False):
@@ -102,7 +103,8 @@ class Api:
     def _names(self):
         """What the user told it about themself, which helps it spell names it hears."""
         chosen = store.settings()
-        return f"{agent.name()}. {chosen['call_me']}. {chosen['extra']}"[:500]
+        known = (agent.name(), chosen["call_me"], chosen["extra"].rstrip(". "))
+        return "".join(f"{words}. " for words in known if words)[:500].strip()  # stray dots would make Whisper write only dots
 
     def hold_listening(self):
         self._voice.hold()
@@ -112,9 +114,18 @@ class Api:
 
     def stop_listening(self):
         self._voice.cancel()
+        self._stand_by()
 
     def _voice_news(self, event, details):
         """What was said goes to the page that asked, which sends it like a typed message. A card can only be clicked."""
+        if event == "called":  # someone said "Hey Wisp"
+            if self._doing == "waiting":
+                return self._voice.cancel()
+            if self._answering.locked():
+                self.stop()
+            self._small_asked, self._continuing = self._come(), True
+            self.wake()
+            event = "listening"
         if event == "said" and store.settings()["hands_free"] == "on" and not self._answering.locked():
             self._continuing = True
             self._voice.listen(self._names())  # the user's turn again
@@ -124,6 +135,29 @@ class Api:
             self._companion.hear(event if event in ("listening", "speaking") else None)
         if self._doing != "waiting" or event not in ("listening", "level", "heard"):
             self._send_to_page("voice", event=event, small=self._small_asked, **details)
+        if event in ("heard", "cancelled", "problem", "said", "hushed", "off"):
+            if details.get("well", True):
+                self._stand_by()
+            else:  # the microphone is gone or stuck, so do not try again and again
+                later = threading.Timer(10, self._stand_by)
+                later.daemon = True
+                later.start()
+
+    def _stand_by(self):
+        """Wait for "Hey Wisp", if the user wants that. Never while a card is waiting."""
+        chosen = store.settings()
+        if self._window and chosen["voice"] == chosen["wake"] == "on" and self._doing != "waiting":
+            self._voice.wait(self._names())
+
+    def _come(self):
+        """Someone called, so show a chat: the one in front, or else the small one. Returns whether it is the small one."""
+        if AppKit.NSApplication.sharedApplication().isActive():
+            return False
+        if self._companion and self._companion.open_small():
+            return True
+        self._window.restore()
+        self._window.show()
+        return False
 
     def hush(self):
         self._voice.hush()
@@ -266,10 +300,13 @@ class Api:
     def change_voice(self, name, value):
         if name == "speaker" and (value == "own" or value in VOICES):
             store.save_setting(name, value)
-        if name in ("voice", "speak", "hands_free"):
+        if name in ("voice", "wake", "speak", "hands_free"):
             store.save_setting(name, "on" if value is True else "off")
         if store.settings()["voice"] != "on":
             self._voice.quit()
+        elif name == "wake" and value is not True:
+            self._voice.cancel()
+        self._stand_by()
         self._send_to_page("settings")
 
     def change_manner(self, choices):
@@ -300,6 +337,7 @@ class Api:
         if self._small_asked:  # do not listen or talk on without a window
             self._voice.cancel()
             self._voice.hush()
+            self._stand_by()
         self._companion.close_small()
 
     def fit_small(self, height):
@@ -334,6 +372,7 @@ class Api:
         small.run_js("fitBubble()")
         if not self._companion.chosen:
             self._send_to_page("choose")
+        self._stand_by()
 
     def _quit(self):
         small, self._window, self._small = self._small, None, None

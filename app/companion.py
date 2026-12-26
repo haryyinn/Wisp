@@ -118,6 +118,14 @@ class Companion:
         if act in PLAYS:
             self._on_main(self._berry.toss if act == "berry" else lambda: self._play or self._react(act))
 
+    def open_small(self):
+        """Show the small chat, without taking the keyboard from the app in front. Returns False if there is no creature to show it."""
+        if not self._panel or not self._settings["shown"]:
+            return False
+        self._on_main(self._place_bubble)
+        self._on_main(self._bubble.orderFrontRegardless)
+        return True
+
     def close_small(self):
         self._on_main(self._close_bubble)
 

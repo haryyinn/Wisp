@@ -263,15 +263,28 @@ function notify(text) {
 
 // ---------- Voice ----------
 
-let talking = ""; // "", then "Listening" while the microphone is on, then "Writing it down"
+let talking = ""; // "", then "Starting", then "Listening" while the microphone is on, then "Writing it down"
 let speaking = false;
 let holding;      // held down, not just clicked: undefined, or a timer, or true
+let opening = Promise.resolve(); // the last press reached the microphone, so nothing overtakes it
 
 function startTalking() {
   if (live?.card) return notify("Answer the card first. It needs a click.");
+  if (talking) return;
   notify("");
+  hear({ event: "starting" });
   wake();
-  api.listen(small);
+  opening = api.listen(small);
+}
+
+function doneTalking() {
+  opening.then(() => api.finish_listening());
+}
+
+// Works at any moment, and shows at once, whatever the microphone is doing.
+function stopTalking() {
+  hear({ event: "cancelled" });
+  opening.then(() => api.stop_listening());
 }
 
 // News from the microphone. What was said is sent exactly like a typed message.
@@ -285,7 +298,9 @@ function hear({ event, text, value }) {
     find("quiet").hidden = !speaking;
   }
   if (["speaking", "said", "hushed"].includes(event)) return;
-  talking = { listening: "Listening", hearing: "Writing it down" }[event] || "";
+  if (event === "heard" && !talking) return; // cancelled while it was being written down
+  if (event === "off" && talking) notify("The microphone stopped. Please try again.");
+  talking = { starting: "Starting", listening: "Listening", hearing: "Writing it down" }[event] || "";
   find("listening").hidden = !talking;
   find("listening-text").textContent = talking;
   find("listening").classList.toggle("on", talking === "Listening");
@@ -300,19 +315,19 @@ function hear({ event, text, value }) {
 }
 
 find("talk").onpointerdown = () => {
-  if (talking === "Listening") return api.finish_listening();
+  if (talking === "Listening") return doneTalking();
   startTalking();
-  holding = setTimeout(() => { holding = true; api.hold_listening(); }, 400);
+  holding = setTimeout(() => { holding = true; opening.then(() => api.hold_listening()); }, 400);
 };
 window.addEventListener("pointerup", () => {
-  if (holding === true) api.finish_listening();
+  if (holding === true) doneTalking();
   clearTimeout(holding);
   holding = undefined;
 });
-find("talk").onclick = (event) => { if (!event.detail) talking === "Listening" ? api.finish_listening() : startTalking(); }; // the keyboard
-find("stop-listening").onclick = () => api.stop_listening();
+find("talk").onclick = (event) => { if (!event.detail) talking === "Listening" ? doneTalking() : startTalking(); }; // the keyboard
+find("stop-listening").onclick = stopTalking;
 find("quiet").onclick = () => api.hush();
-for (const name of ["voice", "speak", "hands_free"]) find(name).onchange = (event) => api.change_voice(name, event.target.checked);
+for (const name of ["voice", "wake", "speak", "hands_free"]) find(name).onchange = (event) => api.change_voice(name, event.target.checked);
 
 find("speaker").onchange = (event) => api.change_voice("speaker", event.target.value);
 find("try-voice").onclick = () => api.try_voice();
@@ -362,11 +377,12 @@ function choice(name, value, label, checked) {
 }
 
 async function showSettings() {
-  const { theme, tone, tones, internet, voice, speak, hands_free, speaker, voices, ...chosen } = await api.settings();
+  const { theme, tone, tones, internet, voice, wake: call, speak, hands_free, speaker, voices, ...chosen } = await api.settings();
   find("hands_free").checked = hands_free === "on";
   find("speaker").replaceChildren(new Option("The character's own", "own"), ...voices.map((name) => new Option(name, name)));
   find("speaker").value = speaker;
   find("voice").checked = voice === "on";
+  find("wake").checked = call === "on";
   find("speak").checked = speak === "on";
   find("internet").checked = internet === "on";
   document.querySelector(`[name=theme][value=${theme}]`).checked = true;
@@ -493,7 +509,7 @@ document.onkeydown = (event) => {
   if (event.metaKey && event.key === "n") { event.preventDefault(); showChat(null); }
   if (event.metaKey && event.key === "f") { event.preventDefault(); find("search").focus(); }
   if (event.metaKey && event.key === "," && !small) { event.preventDefault(); find("settings-button").click(); }
-  if (event.key === "Escape" && talking) api.stop_listening();
+  if (event.key === "Escape" && talking) stopTalking();
   else if (event.key === "Escape" && live) api.stop();
   else if (event.key === "Escape" && speaking) api.hush();
   else if (event.key === "Escape" && small) api.close_small();

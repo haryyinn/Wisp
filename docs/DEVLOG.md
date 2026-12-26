@@ -2,6 +2,55 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · The microphone really works, "Hey Wisp", and a real app
+
+The first test with a real microphone failed: nothing was recorded and Cancel did nothing. Until then the voice had only been tested with a stand-in microphone, which could not show either fault.
+
+### What was wrong
+
+| Fault | Cause | Fix |
+|---|---|---|
+| Listening never ended, and Cancel did nothing | A deadlock in macOS. PortAudio's sound thread and the thread closing the microphone each held a lock the other needed. The voice process froze, and every later press went to a frozen process | The sound thread stops itself, and the microphone is closed after that thread has gone. If macOS gets stuck even so, the process ends after 3 s |
+| Clear speech came out as "." | The spelling hint was "Tumbri. . " while the name and facts in Settings were empty. Whisper then wrote only dots | No stray dots. If nothing readable comes back, it tries again without the hint |
+| Cancel straight after a press was ignored | The two orders could overtake each other | Every order waits for the press before it |
+| "Writing it down" stayed for ever after a very short recording | The text could arrive before the news that it was being written | The order is now fixed |
+
+### What is new
+
+- **"Hey Wisp"**, with the speech model that was already there. Nothing was downloaded. It can be switched off.
+- **Wisp is an app** in Applications, with its own icon, name, menus and permissions. Python runs inside its program, so there is no separate Python program in the Dock.
+- Cancel shows at once, and the microphone button says "Starting" straight away.
+
+### Code changes
+
+| File | Change |
+|---|---|
+| `app/speech.py` | Safe closing, waiting for "Hey Wisp", a second try without the hint |
+| `app/voice.py` | A cancelled press no longer opens the microphone after macOS has asked. Waiting never makes macOS ask |
+| `app/main.py` | When to wait for "Hey Wisp" and which chat to show, and a clean spelling hint |
+| `app/companion.py` | Opens the speech bubble without taking the keyboard from the app in front |
+| `app/store.py`, `app/ui/index.html`, `app/ui/app.js` | The new setting, "Starting", and Cancel at any moment |
+| `make_app.py` | Builds the app around Python instead of a starter for it |
+| `tests/test_voice.py` | 13 more tests. The stand-in microphone now fails if it is closed the way that can hang |
+
+### What was checked
+
+166 automated tests pass.
+
+| Check | Result |
+|---|---|
+| The freeze, caught on the real microphone while the model was loading | macOS's own call stack shows the two threads waiting for each other |
+| Closing the real microphone, old way and new way | Old: 2 freezes in 1,031. New: none in 1,578. It is rare, so the count alone proves little; the next line does |
+| Sound threads left when the microphone is closed | None, so there is nothing to wait for. While recording there is one |
+| Pressing, cancelling at once, after 0.05, 0.2, 1 and 2 s, Esc, and finishing, in the real window with the real microphone | All worked, and the page answered in under 0.25 s |
+| 24 recordings with the old hint and a clean one | 15 written down properly, then 24 |
+| "Hey Wisp" in 15 voices, and 48 other sentences | Woke for 24 of 30 recordings it was not adjusted to, and wrongly for none of 48 other sentences. |
+| In the finished app: "Hey Wisp, open YouTube and search for lofi beats" | Woke 1.8 s after it began, bubble and card shown, opened only after the click, answered aloud |
+| "Hey Wisp" and "Yes, go ahead" while a card was waiting | Nothing was heard |
+| Quit | Nothing left running, microphone off |
+
+"Hey Wisp" was tested with computer voices played into the program, because the Mac was muted. **Still to be done by the user:** allow the microphone for the new app, and try their own voice.
+
 ## 26 December 2026 · Milestone 4, websites, mail and a whiteboard
 
 | Part | What it does |

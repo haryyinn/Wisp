@@ -29,13 +29,15 @@ Your chats, settings and allowed folders stay in `data/` and `config.json`, whic
 
 ## Start it
 
-Make the app once, then double-click `Wisp.app` in this folder. Make it again if you move the folder.
+Make the app once. After that, open **Wisp** from Applications, Launchpad or Spotlight, like any other app.
 
 ```bash
 uv run python make_app.py
 ```
 
-You can also start it from Terminal, but macOS may then refuse the microphone, calendar and reminders without asking.
+The app is small and runs the files in this folder, so keep the folder. If you move it, make the app again; macOS then asks for its permissions once more. This needs Python from Homebrew (`brew install python@3.12`).
+
+For finding problems you can start it from Terminal, but macOS may then refuse the microphone, calendar and reminders without asking.
 
 ```bash
 uv run python app/main.py
@@ -45,7 +47,9 @@ uv run python app/main.py
 - Return sends, Shift+Return adds a line, Esc stops an answer.
 - **Folders** (bottom left) sets where it may look. It sees nothing until you add one. You can allow your whole home folder: passwords, mail, messages and browser data stay off limits.
 - It can **search the web and read pages**. Ask "what's the weather in London?" or "what does this page say?". It asks first if a search would include something from your files or chats. Settings has a switch that turns the internet off.
+- **"Hey Wisp":** say it, then your question, in one go or after a short pause. If another app is in front, the speech bubble opens. For this the microphone stays on while Wisp is open, and macOS shows its orange dot. Only the first second after a pause is checked, on this Mac, and forgotten at once. Settings, Voice, turns it off. It starts to work after you have allowed the microphone once.
 - **Talk to it:** click the microphone, speak, and stop. It notices when you have finished and answers aloud. Or hold the button while you speak, if you like long pauses. This also works in the speech bubble. The first time, macOS asks whether Wisp may use the microphone.
+- **Cancel:** click Cancel or press Esc at any moment, even while the microphone is still starting. Nothing you said is then used. Click the microphone again if you are done but others keep talking.
 - **Interrupt it:** press Quiet, Esc or the microphone, or just start typing. It cannot hear you while it is speaking, so talking over it does nothing.
 - **Voice settings:** switch voice off completely, keep answers silent, choose one of six voices, or have it listen again after each answer.
 - Your voice stays on this Mac. It is turned into text here, never saved as a recording, and the part that listens has no internet access. An approval card always needs a click: saying "yes" does nothing.
@@ -86,7 +90,7 @@ uv run python app/main.py
 | `app/store.py` | Saves chats, the activity log and your settings |
 | `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, `format.js` for text and maths, and `board.html` with `board.js` for the whiteboard |
 | `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings (`characters/`) and the berry (`berry.svg`) |
-| `make_app.py` | Makes `Wisp.app`, the small starter you double-click |
+| `make_app.py` | Makes the app in Applications |
 | `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans and companion |
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |
@@ -99,7 +103,7 @@ uv run python app/main.py
 - **Answers get slower over time:** a MacBook Air has no fan, so it slows down as it warms up. It recovers after a short rest.
 - **No berry in the menu bar:** a full menu bar hides icons behind the notch. Quit another menu bar app, or use **Toss a berry** in Settings.
 - **macOS asks about access to Downloads or Documents:** choose Allow, or Wisp cannot see that folder.
-- **It does not hear you, or cannot see your calendar:** start it with `Wisp.app`, then allow Wisp in System Settings, Privacy & Security, under Microphone, Calendars or Reminders.
+- **It does not hear you, or cannot see your calendar:** open Wisp from Applications, not from Terminal, then allow it in System Settings, Privacy & Security, under Microphone, Calendars or Reminders. If it hears you badly, raise the input volume in System Settings, Sound, Input.
 - **"Your Mac ran out of memory for the model":** close some browser tabs or apps, then send the message again. Safari tabs are usually the biggest.
 - **The Mac feels slow:** close some browser tabs, or quit Wisp to free the memory at once.
 

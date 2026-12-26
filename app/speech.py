@@ -4,6 +4,7 @@ voice.py starts this in a sandbox that has no network and cannot write files, so
 It reads one order per line and answers with one event per line, both as JSON. It knows nothing about chats, tools or approvals."""
 
 import array
+import contextlib
 import io
 import json
 import os
@@ -27,6 +28,9 @@ AROUND = int(0.4 * RATE)  # kept before the first and after the last word
 LONGEST = 60 * RATE  # one question may last a minute
 PAUSE = int(1.1 * RATE)  # this much silence after speaking means the question is complete
 PATIENCE = 8 * RATE  # with no speech at all for this long, the microphone closes
+CALL = re.compile(r"^\W*(?:hey|hay|he|hi|ok|okay)\W*(?:wisps?|whisps?|whisper|wiss?|wish|whisk)\b\W*", re.I)  # "Hey Wisp", also a little misheard
+GLANCE = int(1.2 * RATE)  # this much is enough to know whether someone starts with "Hey Wisp"
+BREAK = int(0.5 * RATE)  # and only what comes after this much silence is a start
 IDLE_SECONDS = 30  # then this process ends and its 600 MB are free again
 
 _telling = threading.Lock()
@@ -37,26 +41,74 @@ def tell(event, **details):
         print(json.dumps({"event": event, **details}), flush=True)
 
 
-class Ear:
-    """The microphone is open only between listen() and finish() or cancel(). The sound stays in memory, only until it is written down."""
+def give_up():
+    """End this process. That closes the microphone for certain, and voice.py starts a new one when it is needed."""
+    os._exit(1)
 
-    def __init__(self):
-        self._mic = None
+
+@contextlib.contextmanager
+def in_time(seconds):
+    """For steps in which macOS can get stuck."""
+    rescue = threading.Timer(seconds, give_up)
+    rescue.daemon = True
+    rescue.start()
+    try:
+        yield
+    finally:
+        rescue.cancel()
+
+
+def shut(stream, over):
+    """Close a microphone or loudspeaker. Its own sound thread has to stop it: if this one did, the two could wait for each other for ever."""
+    over.set()
+    with in_time(3):
+        while stream.active:
+            time.sleep(0.005)
+        time.sleep(0.05)  # it says so just before it is really done
+        stream.close()
+
+
+class Ear:
+    """The microphone is open between listen() and finish() or cancel(), and after wait(), while it waits for "Hey Wisp".
+    The sound stays in memory, only until it is written down."""
+
+    def __init__(self, talking=lambda: False):
+        self._mic, self._changing = None, threading.Lock()
         self._turn = 0  # which question this is, so that a cancelled one is never answered
         self._held = False  # while the button is held it waits, otherwise it notices by itself when the question is complete
+        self._waiting = False  # for "Hey Wisp"
+        self._talking = talking  # whether Wisp is talking itself
 
     def busy(self):
-        return self._mic is not None
+        return self._mic is not None and not self._waiting
+
+    def waiting(self):
+        return self._mic is not None and self._waiting
 
     def listen(self, names=""):
+        self._start(names, waiting=False)
+
+    def wait(self, names=""):
+        if not self._mic:
+            self._start(names, waiting=True)
+
+    def _start(self, names, waiting):
         self.cancel()
-        self._held, self._names = False, names  # names the user mentions often, so that they are spelled right
-        sound = array.array("h")
-        self._mic = sounddevice.RawInputStream(
-            samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK, callback=lambda block, *_: sound.frombytes(bytes(block))
-        )
-        self._mic.start()
-        tell("listening")
+        self._held, self._waiting, self._names = False, waiting, names  # names the user mentions often, so that they are spelled right
+        sound, over = array.array("h"), threading.Event()
+
+        def keep(block, *_):
+            sound.frombytes(bytes(block))
+            if over.is_set():
+                raise sounddevice.CallbackStop
+
+        with in_time(8):
+            device = own_microphone() if waiting else None
+            mic = sounddevice.RawInputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK, device=device, callback=keep)
+            mic.start()
+        self._mic = mic, over
+        if not waiting:
+            tell("listening")
         threading.Thread(target=self._hear, args=(self._turn, sound), daemon=True).start()
 
     def hold(self):
@@ -64,48 +116,108 @@ class Ear:
 
     def finish(self):
         """Close the microphone. What was said is then written down."""
-        mic, self._mic = self._mic, None
-        if mic:
-            mic.close()
-            tell("hearing")
+        if not self._waiting:
+            self._close("hearing")
 
     def cancel(self):
         """Close the microphone and forget everything."""
         self._turn += 1
-        mic, self._mic = self._mic, None
+        self._close(None if self._waiting else "cancelled")
+
+    def _close(self, news):
+        with self._changing:
+            if self._mic and news:
+                tell(news)  # first, because the text can follow as soon as the microphone is marked as closed
+            mic, self._mic = self._mic, None
         if mic:
-            mic.close()
-            tell("cancelled")
+            shut(*mic)
 
     def _hear(self, turn, sound):
         try:
-            self._follow(turn, sound)
+            called = self._waiting
+            if called:
+                if not self._called(turn, sound):
+                    return
+                self._waiting = False
+                tell("called")
+            self._follow(turn, sound, called)
         except Exception as problem:
-            self.cancel()
-            tell("problem", text=f"I could not write that down: {problem}")
+            if not self._waiting:
+                self.cancel()
+                tell("problem", text=f"I could not hear that: {problem}")
+            give_up()
 
-    def _follow(self, turn, sound):
-        """Follow one question from the first word to the written text."""
-        ear, at, words = silero(), 0, None
+    def _blocks(self, turn, sound, keep=True):
+        """The sound, bit by bit as it arrives, until the microphone is closed."""
+        at, last = 0, time.monotonic()
         while turn == self._turn:
             block = sound[at : at + BLOCK]
-            if len(block) < BLOCK:
-                if not self._mic:
-                    break
+            if len(block) == BLOCK:
+                if keep:
+                    at += BLOCK
+                else:
+                    del sound[:BLOCK]
+                last = time.monotonic()
+                yield block
+            elif not self._mic:
+                return
+            elif time.monotonic() - last > 5:  # it was unplugged, for example
+                raise OSError("no sound comes from the microphone.")
+            else:
                 time.sleep(0.02)
-                continue
+
+    def _called(self, turn, sound):
+        """Wait for "Hey Wisp". Of everything else only the first second after a pause is looked at, here in memory, and then forgotten."""
+        ear, recent, started, quiet = silero(), array.array("h"), 0, BREAK
+        for block in self._blocks(turn, sound, keep=False):
+            ear.accept_waveform([sample / 32768 for sample in block])
+            while not ear.empty():
+                ear.pop()  # its own copy
+            recent += block
+            speech = ear.is_speech_detected() or self._talking()  # it does not answer to its own voice
+            if started:
+                started += BLOCK
+                if started >= GLANCE:
+                    if CALL.match(write_down(recent)):
+                        sound[:0] = recent  # the question may follow without a pause
+                        return True
+                    started = quiet = 0
+            elif speech and quiet >= BREAK and not self._talking():
+                started = BLOCK
+            if not started:
+                quiet = 0 if speech else quiet + BLOCK
+                del recent[:-AROUND]
+        return False
+
+    def _follow(self, turn, sound, called=False):
+        """Follow one question from the first word to the written text."""
+        ear, at, since, words, text = silero(), 0, 0, None, ""
+
+        def said():
+            part = sound[max(words[0] - AROUND, 0) : words[1] + AROUND]
+            for names in (self._names, ""):  # now and then the names confuse Whisper, and it writes nothing or only a dot
+                if re.search(r"\w", text := write_down(part, names)):
+                    return text
+            return ""
+
+        for block in self._blocks(turn, sound):
             ear.accept_waveform([sample / 32768 for sample in block])
             at += BLOCK
             if ear.is_speech_detected():
                 words = (words or (at,))[0], at
             if self._mic and at % (3 * BLOCK) == 0:
                 tell("level", value=round(min(max(map(abs, block)) / 12000, 1), 2))
-            silent = at - words[1] > PAUSE if words else at > PATIENCE
-            if at > LONGEST or silent and not self._held:
+            silent = at - words[1] > PAUSE if words else at - since > PATIENCE
+            if at - since > LONGEST or silent and not self._held:
+                if called and words:
+                    called, text = False, CALL.sub("", said())
+                    if not text:  # that was only "Hey Wisp", and the question comes now
+                        words, since = None, at
+                        continue
                 self.finish()
-        text = ""
-        if turn == self._turn and words:  # Whisper makes words up when there are none, so it only gets speech
-            text = write_down(sound[max(words[0] - AROUND, 0) : words[1] + AROUND], self._names)
+        if turn == self._turn and words and not text:  # Whisper makes words up when there are none, so it only gets speech
+            text = said()
+            text = CALL.sub("", text) or text
         if turn == self._turn:
             tell("heard", text=text)
 
@@ -122,6 +234,10 @@ class Mouth:
 
     def busy(self):
         return self._loudspeaker is not None or not self._sentences.empty()
+
+    def heavy(self):
+        """Whether it holds the memory it needs for speaking."""
+        return self._kokoro is not None
 
     def say(self, text, speaker):
         self._sentences.put((self._turn, text, speaker))
@@ -169,22 +285,32 @@ class Mouth:
 
     def _open(self, rate):
         if not self._loudspeaker and self._sound:
-            self._loudspeaker = sounddevice.RawOutputStream(samplerate=rate, channels=1, dtype="int16", latency="low", callback=self._fill)
-            self._loudspeaker.start()
-            tell("speaking")
+            over = threading.Event()
 
-    def _fill(self, block, *_):
-        """The loudspeaker asks for its next bit of sound, many times a second."""
-        with self._changing:
-            part = bytes(self._sound[: len(block)])
-            del self._sound[: len(block)]
-        block[:] = part.ljust(len(block), b"\0")
+            def fill(block, *_):  # the loudspeaker asks for its next bit of sound, many times a second
+                with self._changing:
+                    part = bytes(self._sound[: len(block)])
+                    del self._sound[: len(block)]
+                block[:] = part.ljust(len(block), b"\0")
+                if over.is_set():
+                    raise sounddevice.CallbackStop
+
+            with in_time(8):
+                loudspeaker = sounddevice.RawOutputStream(samplerate=rate, channels=1, dtype="int16", latency="low", callback=fill)
+                loudspeaker.start()
+            self._loudspeaker = loudspeaker, over
+            tell("speaking")
 
     def _close(self):
         loudspeaker, self._loudspeaker = self._loudspeaker, None
         if loudspeaker:
-            loudspeaker.stop()
-            loudspeaker.close()
+            shut(*loudspeaker)
+
+
+def own_microphone():
+    """The Mac's own. Waiting on a headset's microphone would make its music sound like a telephone all day."""
+    named = (number for number, device in enumerate(sounddevice.query_devices()) if device["max_input_channels"] and re.search("MacBook|Built-in", device["name"]))
+    return next(named, None)
 
 
 def load_kokoro():
@@ -221,12 +347,13 @@ def write_down(sound, names=""):
 
 
 def main():
-    ear, mouth = Ear(), Mouth()
-    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "hold", "finish", "cancel")), (mouth, ("say", "end", "hush"))) for name in names}
+    mouth = Mouth()
+    ear = Ear(talking=mouth.busy)
+    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "wait", "hold", "finish", "cancel")), (mouth, ("say", "end", "hush"))) for name in names}
     used = [time.monotonic()]
 
     def rest():
-        while ear.busy() or mouth.busy() or time.monotonic() - used[0] < IDLE_SECONDS:
+        while ear.busy() or mouth.busy() or time.monotonic() - used[0] < IDLE_SECONDS or ear.waiting() and not mouth.heavy():
             time.sleep(1)
             if ear.busy() or mouth.busy():
                 used[0] = time.monotonic()
@@ -236,10 +363,13 @@ def main():
     for line in sys.stdin:  # ends when Wisp closes
         order = json.loads(line)
         used[0] = time.monotonic()
+        do = order.pop("do")
         try:
-            orders[order.pop("do")](**order)
+            orders[do](**order)
         except Exception as problem:
-            tell("problem", text=f"The microphone could not start: {problem}")
+            if do != "wait":
+                tell("problem", text=f"The microphone could not start: {problem}")
+            give_up()  # a new process also sees a microphone that was just plugged in
     os._exit(0)
 
 
