@@ -17,7 +17,7 @@ WAYS = [re.compile(way, re.I) for way in (
     rf"{LOOK} (?P<search>.+) on {SITE}",
     rf"(?:search|look on) {SITE} for (?P<search>.+)",
 )]  # fmt: skip
-MAIL = re.compile(rf"(?:{OPEN}|show me|check) (?:up )?(?:my )?(?P<account>official|work|office|college|school|university|personal|private)?\s*(?:e-?mails?|mails?|gmail|inbox)(?: account)?", re.I)
+MAIL = re.compile(rf"(?:{OPEN}|show me) (?:up )?(?:my )?(?P<account>official|work|office|college|school|university|personal|private)?\s*(?:e-?mails?|mails?|gmail|inbox)(?: account)?", re.I)
 APP = re.compile(r"(?:open|launch|start)(?: up)? (?:the |my )?(?P<app>[\w .+-]+?)(?: app)?", re.I)
 MORE = re.compile(r"\b(?:and|then)\b.*\b(?:open|close|send|write|tell|read|remind|add|save|show|click|play|make|put|turn|summari[sz]e)\b|^(?:my|the (?:first|next|last|same))\b", re.I)  # a second wish, or something only the model may know
 

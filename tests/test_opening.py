@@ -26,7 +26,7 @@ class Opening(unittest.TestCase):
 
     def ask(self, tool, answer=True, **inputs):
         self.cards = []
-        return tools.run(tool, json.dumps(inputs), "", lambda card: self.cards.append(card) or answer)
+        return tools.run(tool, json.dumps(inputs), inputs.get("question", ""), lambda card: self.cards.append(card) or answer)
 
     def address(self, tool, **inputs):
         """The address on the card, after checking that exactly this one was opened."""
@@ -64,6 +64,36 @@ class Opening(unittest.TestCase):
         self.assertEqual(self.opened.call_args.args[0][:-1], ["open", "-a", "Safari"])
         self.address("open_website", site="google", search="", browser="Chrome")
         self.assertEqual(self.opened.call_args.args[0][:-1], ["open", "-a", "Google Chrome"])
+
+    def test_a_big_job_goes_to_the_one_the_user_likes(self):
+        plan = "Make me a study plan for physics & maths"
+        with patch.object(actions, "installed", lambda name: None):
+            step = self.ask("ask_chatgpt", question=plan, which="")
+            self.assertEqual((step["title"], self.cards[0]["detail"]), ("Asked ChatGPT", plan))
+            self.assertEqual(self.opened.call_args.args[0], ["open", "https://chatgpt.com/?q=Make%20me%20a%20study%20plan%20for%20physics%20%26%20maths"])
+            self.ask("ask_chatgpt", question="An essay", which="Claude")
+            self.ask("ask_chatgpt", question="Another essay", which="")  # it remembers what they use
+            self.assertEqual(self.opened.call_args.args[0], ["open", "https://claude.ai/new?q=Another%20essay"])
+        with patch.object(actions, "installed", lambda name: name):
+            self.ask("ask_chatgpt", question="An essay", which="")
+            self.assertEqual(self.opened.call_args.args[0], ["open", "claude://claude.ai/new?q=An%20essay"])
+        self.opened.reset_mock()
+        self.assertTrue(self.ask("ask_chatgpt", question="three ideas for a present", which="")["title"].startswith("Skipped"))
+        store.save_setting("internet", "off")
+        self.assertEqual(self.ask("ask_chatgpt", question="An essay", which="")["title"], "Not allowed")
+        self.opened.assert_not_called()
+
+    def test_settings_keeps_only_known_choices(self):
+        import main
+
+        for given, kept in (("claude", "claude"), ("evil.example", "claude"), ("chatgpt", "chatgpt")):
+            main.Api.change_browsing(None, {"helper": given})
+            self.assertEqual(store.settings()["helper"], kept)
+
+    def test_typing_on_the_open_page_does_not_open_another_one(self):
+        for question, skipped in (("type physics in the search box and press enter", True), ("click results", True), ("open google and type physics", False), ("press play on youtube.com", False)):
+            step = tools.run("open_website", json.dumps({"site": "google", "search": "physics", "browser": ""}), question, lambda card: True)
+            self.assertEqual(step["title"].startswith("Skipped"), skipped, question)
 
     def test_mail_opens_in_the_right_account(self):
         self.assertEqual(self.address("open_mail", account="official", search="from:priya invoice", browser=""), "https://mail.google.com/mail/u/0/#search/from%3Apriya+invoice")

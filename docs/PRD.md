@@ -211,7 +211,7 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 
 **Websites and opening mail** (built 26 December)
 - Opens a website or a search on YouTube, Google, Maps, Wikipedia or GitHub in your browser. An unknown name is looked up on Google, never guessed.
-- Opens your official or personal mail in your browser, already searched for the mail you mean. Wisp does not see the mail, so it cannot pick one for you or read it out. That needs your account in Apple Mail (section H).
+- Opens your official or personal mail in your browser, already searched for the mail you mean. Wisp does not see the mail there. To read mail out, it uses Apple's Mail app (`read_mail`), which needs your account in it.
 
 **Whiteboard** (built 26 December)
 - Flowcharts, mind maps and bar charts in a window of its own, which you can then change by hand and save as a picture. Freeform cannot be controlled by other apps, and online boards would send the drawing away.
@@ -248,6 +248,11 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 | `read_page` | Reads one public web page | Only if the address did not come from you or a search result |
 | `search_history` | Searches imported Claude and ChatGPT chats | No |
 | `open_app` | Opens an installed Mac app | No |
+| `read_screen` | Reads the words, buttons and fields of the window in front, or of a named app. Passwords are left out | No |
+| `click` | Clicks one button, link or menu entry, or presses Enter | Only if you did not name it yourself in your last two messages |
+| `type_text` | Adds text to a field. Never replaces text, never a password | Only for text that is not yours, after something written by others was read |
+| `read_mail` | The newest mails in Apple's Mail app, or those that match, and the text of one | No |
+| `ask_chatgpt` | Opens ChatGPT or Claude with a request that is too big for a small model. Only when you ask for something big or name one of them | Only if the chat has read something private and the text includes words you did not say |
 | `open_website`, `open_mail` | Shows a website, or your mail, in your browser, already searched | Only for ideas that are not yours |
 | `draw` | Shows a flowchart, mind map or bar chart on the whiteboard | No |
 | `write_file` | Creates or changes a plain text file, showing the change first. The old version goes to the Trash | Only for ideas that are not yours |
@@ -265,7 +270,7 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 
 ### Not in version 1
 
-Windows (section 7 explains why), 3D characters, live connection to Claude or ChatGPT, a wake word, sending or deleting email, image input, controlling other apps by mouse (from 26 December 2026 it can write in Notes, without the mouse), multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
+Windows (section 7 explains why), 3D characters, live connection to Claude or ChatGPT, a wake word, sending or deleting email, image input, controlling other apps by mouse (from 26 December 2026 it can click and type in them by name, without the mouse), multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
 
 ## 5. Accuracy
 
@@ -284,8 +289,10 @@ The main risk is the model running something harmful, by mistake or because a fi
 |---|---|
 | Approval | A card is needed when the chat contains a file, web page, web search or calendar, and the details of the action are not in your own words. Opening an app, tasks and events are left out, because they send nothing away and are easily undone. With "Ask me before every action" on, everything needs one. A card shows the exact action, covers only that, and takes only a click. The briefing card lists every action, and only ticked ones run |
 | Automatic mode | Off by default. Can be switched on for three jobs only: quitting unused apps, adding tasks, and adding events to its own calendar |
-| Mail reading | An email could contain hidden instructions. The step that reads mail has no tools: it can only return a folder, a to-do and a date, which ordinary code checks |
+| Mail reading | An email could contain hidden instructions. Since 26 December `read_mail` puts a mail into the chat, marked as information. After that, anything you did not say yourself needs a card, and so does a web search with words from the mail. The scripts can only read. Sorting (milestone 6) will use a step without tools |
 | Mac app control | Uses fixed scripts we write for Mail, Calendar and Reminders. The model fills in values and never writes the script |
+| Clicking and typing | `hands.py` clicks only what you named; everything else needs a card. Terminals, password apps, System Settings, Shortcuts and Wisp itself are off limits, and so are the Apple menu and the menu with Quit in it. Of a browser it reads only the open page, not the names of the other tabs |
+| Sign-in pages | Wisp stops there and waits. It never reads or types a password |
 | Working in Notes | `hands.py` finds buttons and fields by the names macOS gives them. It takes no pictures of the screen and does not use the mouse or keyboard. The only buttons it can press are New Note and Notes, which shows the list. The Apple menu, which holds Shut Down and your recent files, is never read. It writes only after checking that the right note is open, and only at its end |
 | Folders | File tools work only in folders you allow, checked after resolving shortcuts and `..`. Your home folder is allowed since 26 December |
 | Always off limits | `~/Library` (mail, messages, browser data, Keychains) apart from your cloud drives, `~/.ssh` and other hidden files, password files, and Wisp's own code and settings |
@@ -514,7 +521,7 @@ None of these block milestone 0. The default is used unless you say otherwise.
 
 | Question | Default |
 |---|---|
-| Add email accounts to Apple Mail? | Decision postponed on 24 December. Until then mail only opens in the browser. Sorting, or opening one exact mail, needs it |
+| Add email accounts to Apple Mail? | Reading mail was asked for on 26 December and is built. The account still has to be added in the Mail app by the user |
 | Which apps should never be closed? | Finder, Claude and any app playing sound |
 | Which folders may it read? | Your home folder, decided on 26 December. Folders in the window can narrow it |
 | Which language should it reply in? | English |

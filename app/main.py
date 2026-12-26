@@ -360,7 +360,7 @@ class Api:
 
     def change_browsing(self, choices):
         """Which browser and mail accounts to open."""
-        for name, allowed in {"browser": ("", *actions.BROWSERS), "official_mail_in": ("gmail", "outlook"), "personal_mail_in": ("gmail", "outlook")}.items():
+        for name, allowed in {"browser": ("", *actions.BROWSERS), "helper": tuple(actions.HELPERS), "official_mail_in": ("gmail", "outlook"), "personal_mail_in": ("gmail", "outlook")}.items():
             if choices.get(name) in allowed:
                 store.save_setting(name, choices[name])
         for name in ("official_mail", "personal_mail"):

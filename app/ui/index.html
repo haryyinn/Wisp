@@ -119,10 +119,12 @@
     <h3>Websites and mail</h3>
     <form id="browsing">
       <label>Open them in <select name="browser"><option value="">My usual browser</option><option value="chrome">Chrome</option><option value="safari">Safari</option></select></label>
+      <label>Big jobs go to <select name="helper"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option></select></label>
       <label>Official mail <input name="official_mail" type="email" maxlength="100" autocomplete="off" placeholder="The address, so the right account opens"><select name="official_mail_in" aria-label="Official mail is in"><option value="gmail">Gmail</option><option value="outlook">Outlook</option></select></label>
       <label>Personal mail <input name="personal_mail" type="email" maxlength="100" autocomplete="off" placeholder="The address"><select name="personal_mail_in" aria-label="Personal mail is in"><option value="gmail">Gmail</option><option value="outlook">Outlook</option></select></label>
     </form>
-    <p>Mail opens in your browser, where you are already signed in. I never see your password or read your mail. With Gmail I can also search for the mail you mean.</p>
+    <p>Mail opens in your browser, where you are already signed in. I never see your password. With Gmail I can also search for the mail you mean. If you ask what a mail says, I read it from the Mail app, on this Mac.</p>
+    <p>For a big job such as a study plan, I open ChatGPT or Claude with your request already written. Only that text is sent.</p>
 
     <h3>Voice</h3>
     <div class="row"><label><input type="checkbox" id="voice"> Let me talk to Wisp</label></div>

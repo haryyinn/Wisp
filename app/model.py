@@ -25,7 +25,7 @@ PID_FILE = DATA / "model.pid"
 SERVER_OPTIONS = ["-ngl", "99", "--lazy-mode", "on", "-c", "8192", "-np", "1", "-ub", "128", "--cache-ram", "0", "--no-ui", "--offline"]
 SAMPLING = {"temperature": 1.0, "top_p": 0.95, "top_k": 0, "min_p": 0.0}  # what its makers advise
 THINKING_TOKENS = {"talk": 0, "quick": 0, "think": 1500}  # without a limit it can silently count every word
-MAX_REPLY_TOKENS = {"talk": 400, "quick": 3000, "think": 3000}
+MAX_REPLY_TOKENS = {"talk": 400, "quick": 2400, "think": 2400}
 IDLE_SECONDS = 60  # then it gives its 3.5 GB back. Waking takes about a second and starts at the first letter
 IDLE_SECONDS_WHEN_FULL = 10  # when other apps are short of memory
 

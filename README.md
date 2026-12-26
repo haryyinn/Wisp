@@ -1,3 +1,5 @@
+<img src="app/ui/logo.webp" width="120" alt="Wisp's logo: a W made of a leaf, a flame and a drop of water">
+
 # Wisp
 
 A private assistant that runs on your Mac, with a small animated creature on your desktop that shows what it is doing. The full plan is in [docs/PRD.md](docs/PRD.md) and what changed is in [docs/DEVLOG.md](docs/DEVLOG.md).
@@ -57,7 +59,11 @@ uv run python app/main.py
 - **Voice settings:** switch voice off completely, keep answers silent, choose one of six voices, or have it stop listening after each answer.
 - Your voice stays on this Mac. It is turned into text here, never saved as a recording, and the part that listens has no internet access. An approval card always needs a click: saying "yes" does nothing.
 - **Websites:** "open Chrome, open YouTube and search for lofi beats". Clear requests like this happen at once, without the model. Settings has your browser of choice.
-- **Mail:** "open my official mail and find the one from Priya about the invoice". It opens in your browser, where you are signed in, already searched. Put your official and personal address in Settings. Wisp cannot read your mail. Outlook has no search link, so there it opens the inbox and tells you what to type.
+- **Reading mail:** "do I have any new mails?", "what did Priya write me?". Wisp reads them from Apple's Mail app, on this Mac. Your account has to be in the Mail app: open it and sign in there once. The first time, macOS asks whether Wisp may use Mail. It cannot send, move or delete mail.
+- **In any app:** "what does this page say?", "click Results", "type physics in the search box and press Enter". It only clicks what you name, and shows you a card for anything else. It works in the window in front, without moving your mouse. Password apps, Terminal and System Settings are off limits. It needs the same Accessibility switch as Notes. Tried in a practice window with the same engine as Safari; Chrome is not tested.
+- **Pages with a sign-in:** "open my college portal and tell me my attendance". It stops at the sign-in page and waits. Sign in yourself, then say "Hey Wisp, I'm signed in, go on". It never reads or types a password.
+- **Big jobs:** "make me a study plan for my physics exam on 12 January". A small model does this badly, so Wisp opens ChatGPT or Claude with your request already written. Only that text is sent. It uses the one you named last, or the one chosen in Settings.
+- **Mail in the browser:** "open my official mail and find the one from Priya about the invoice". It opens in your browser, where you are signed in, already searched. Put your official and personal address in Settings. Outlook has no search link, so there it opens the inbox and tells you what to type.
 - **Whiteboard:** "draw a flowchart of how an order gets delivered", "make a mind map", "draw a bar chart". Then drag, rename, connect, sketch or erase, and save it as a picture. Changes you make by hand are lost when you close it, unless you save the picture.
 - **Tasks and calendar:** "remind me to call the supplier tomorrow at 5pm", "what's on today?", "tick it off", "put a meeting in my calendar on Friday at 10". It uses Apple Reminders and Calendar. It reads all of them, but adds and ticks off only in its own list and calendar, both named Wisp. Unfinished tasks keep coming back until they are done.
 - **"Remember that…"** keeps a fact for good. You can see, change and delete these in Settings, under "Anything else I should know?". They also help it spell names it hears.
@@ -82,7 +88,8 @@ uv run python app/main.py
 | `app/tools.py` | Calculator, earlier chats, and finding, listing, reading and opening files |
 | `app/actions.py` | Everything that changes something, and the card that shows it |
 | `app/shortcuts.py` | Clear everyday requests that need no model |
-| `app/hands.py` | Works in other apps, so far only Notes |
+| `app/hands.py` | Works in other apps: reads a window, clicks, types, and writes notes |
+| `app/mail.py` | Reads mail from Apple's Mail app |
 | `app/plans.py` | Reminders, calendar, and understanding dates |
 | `app/board.py` | The whiteboard window, and turning lines of text into boxes and arrows |
 | `app/web.py` | Searches the web and reads public pages |

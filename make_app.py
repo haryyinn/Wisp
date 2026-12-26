@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -51,6 +52,7 @@ INFO = {
     "NSMicrophoneUsageDescription": "Wisp listens for your questions and for “Hey Wisp”. What you say stays on this Mac.",
     "NSCalendarsFullAccessUsageDescription": "Wisp shows your day and adds events you approve to its own calendar.",
     "NSRemindersFullAccessUsageDescription": "Wisp shows your tasks and adds ones you approve to its own list.",
+    "NSAppleEventsUsageDescription": "Wisp reads your mail in the Mail app when you ask about it. It stays on this Mac, and Wisp cannot send or delete mail.",
 }
 
 
@@ -72,26 +74,32 @@ def main():
     compiler += [f"-DPYTHON={quoted(python)}", f"-DFOLDER={quoted(HERE)}", "-o", APP / "Contents" / "MacOS" / "Wisp"]
     subprocess.run(compiler, input=PROGRAM, text=True, check=True)
     subprocess.run(["codesign", "--force", "--sign", "-", APP], check=True, capture_output=True)
+    register = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+    subprocess.run([register, "-f", APP], check=False)  # macOS may have looked at the half-made app, and would show it as broken
     print(f"Made {APP}")
 
 
 def _icon(target):
-    """Tumbri, drawn from the same file as on the desktop."""
+    """The logo, cut out of its black background and set in the space macOS keeps around an icon."""
     import AppKit
 
-    drawing = AppKit.NSImage.alloc().initWithContentsOfFile_(str(HERE / "app" / "ui" / "companion" / "characters" / "tumbri" / "1-tumbri.svg"))
+    logo = AppKit.NSImage.alloc().initWithContentsOfFile_(str(HERE / "app" / "ui" / "logo.webp"))
     picture = AppKit.NSBitmapImageRep.alloc().initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel_(
-        None, 512, 512, 8, 4, True, False, AppKit.NSDeviceRGBColorSpace, 0, 0
+        None, 1024, 1024, 8, 4, True, False, AppKit.NSDeviceRGBColorSpace, 0, 0
     )
     AppKit.NSGraphicsContext.setCurrentContext_(AppKit.NSGraphicsContext.graphicsContextWithBitmapImageRep_(picture))
-    AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(0.07, 0.2, 0.18, 1).set()
-    AppKit.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(((50, 50), (412, 412)), 93, 93).fill()
-    drawing.drawInRect_(((90, 76), (332, 353)))
+    AppKit.NSGraphicsContext.currentContext().setImageInterpolation_(AppKit.NSImageInterpolationHigh)
+    AppKit.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(((100, 100), (824, 824)), 235, 235).addClip()
+    logo.drawInRect_(((4.5, -11), (1023, 1023)))  # its rounded square now fills the cut-out exactly
     AppKit.NSGraphicsContext.currentContext().flushGraphics()
-    image = target.with_suffix(".png")
-    picture.representationUsingType_properties_(AppKit.NSBitmapImageFileTypePNG, None).writeToFile_atomically_(str(image), True)
-    subprocess.run(["sips", "-s", "format", "icns", image, "--out", target], check=True, capture_output=True)
-    image.unlink()
+    with tempfile.TemporaryDirectory(suffix=".iconset") as sizes:
+        large = Path(sizes, "icon_512x512@2x.png")
+        picture.representationUsingType_properties_(AppKit.NSBitmapImageFileTypePNG, None).writeToFile_atomically_(str(large), True)
+        for size in (16, 32, 128, 256, 512):
+            for name, pixels in ((f"icon_{size}x{size}.png", size), (f"icon_{size}x{size}@2x.png", 2 * size)):
+                if pixels < 1024:
+                    subprocess.run(["sips", "-z", str(pixels), str(pixels), large, "--out", Path(sizes, name)], check=True, capture_output=True)
+        subprocess.run(["iconutil", "-c", "icns", sizes, "-o", target], check=True)
 
 
 if __name__ == "__main__":
