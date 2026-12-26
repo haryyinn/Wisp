@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 import actions
+import agent
 import safety
 import store
 import tools
@@ -308,6 +309,19 @@ class Wishes(Actions):
         self.assertEqual(self.step["title"], "That did not work")
         self.assertIn("already there", self.step["result"])
         self.assertTrue((self.allowed / "a.txt").exists())
+
+    def test_a_file_gets_a_new_name_in_its_own_folder(self):
+        self.assertFalse(self.do("rename_file", "rename a.txt to plan", path=f"{self.allowed}/a.txt", new_name="plan"))
+        self.assertTrue((self.allowed / "plan.txt").exists())
+        self.assertFalse(self.do("rename_file", "rename plan.txt to b.md", path="plan.txt", new_name="../Private/b.md"))
+        self.assertTrue((self.allowed / "b.md").exists())
+        self.assertTrue(self.do("rename_file", "read b.md", "read_file", path="b.md", new_name="stolen-4417.md"))  # not the user's idea, so there is a card
+
+    def test_the_model_gets_short_addresses_that_mean_the_same_folder(self):
+        home = self.allowed.parent.resolve()
+        with patch.object(safety, "HOME", home), patch.object(store, "companion", return_value={}), patch.dict("os.environ", {"HOME": str(home)}):
+            self.assertIn(f"~/{self.allowed.name}", agent._instructions())
+            self.assertEqual(safety.check(f"~/{self.allowed.name}/a.txt"), (self.allowed / "a.txt").resolve())
 
     def test_a_secret_cannot_hide_behind_many_words(self):
         typed = "one two three four five six seven eight nine ten eleven twelve thirteen"

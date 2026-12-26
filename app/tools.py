@@ -75,22 +75,24 @@ DEFINITIONS = [
     _define("write_file", "Create a text file, or replace one with new content.", path="full path", content="the whole new text"),
     _define(
         "move_files",
-        "Move or rename files. Put all of them in one request.",
+        "Move files to another folder. Put all of them in one request.",
         paths="full paths, one per line",
-        destination="existing folder, or the new full path to rename one file",
+        destination="existing folder",
     ),
+    _define("rename_file", "Give one file a new name. It stays in its folder.", path="full path", new_name="for example plan-2.txt"),
     _define("trash_files", "Move files to the Trash. Put all of them in one request.", paths="full paths, one per line"),
     _define(
         "run_command",
         "Run a Mac shell command when no other tool fits, such as disk space or file sizes. It has no internet and cannot delete, rename or change existing files.",
         command="the command",
     ),
-    _define("search_web", "Search the internet. Use it for news, prices, weather, opening hours, people, places and numbers. Not for how or why something works.", words="a few search words"),
+    _define("weather", "The weather now and for the next days.", place="a city, or the user's own city if you know it"),
+    _define("search_web", "Search the internet. Use it for news, prices, opening hours, people, places and numbers. Not for how or why something works.", words="a few search words"),
     _define("read_page", "Read a web page from a search result or from the user.", address="the full address"),
 ]
 
 
-ONLINE = ("search_web", "read_page", "open_website", "open_mail")
+ONLINE = ("weather", "search_web", "read_page", "open_website", "open_mail")
 WRITTEN_BY_OTHERS = ("read_file", "read_page", "search_web", "agenda")
 EASY_TO_UNDO = ("open_app", "add_task", "finish_task", "add_event")  # and they send nothing away
 HARMLESS = (*ONLINE, "calculate", "open_app", "draw")  # these bring nothing private into the chat
@@ -128,13 +130,16 @@ def run(name, arguments, question, approve, chat=()):
             step["title"], step["result"] = remember(inputs["fact"], question)
         elif name == "draw":
             step["title"], step["result"], step["files"] = draw(**inputs)
-        elif name in ("search_web", "read_page"):
-            sent = inputs["words" if name == "search_web" else "address"]
+        elif name in ("weather", "search_web", "read_page"):
+            sent = inputs[{"weather": "place", "search_web": "words", "read_page": "address"}[name]]
             sent = " ".join(sent) if isinstance(sent, list) else sent  # the model sometimes sends a list
             if card := _internet_card(name, sent, chat):
                 step["decision"] = "approved" if approve(card) else "declined"
             if step["decision"] == "declined":
                 step["title"], step["result"] = f"You said no: {card['title']}", "The user declined this. Nothing was sent."
+            elif name == "weather":
+                where, step["result"] = web.weather(sent)
+                step["title"] = f"Checked the weather in {where}"
             elif name == "search_web":
                 step["title"], step["result"], step["files"] = search_web(sent)
             else:
@@ -351,11 +356,11 @@ def _internet_card(name, sent, chat):
     """Looking something up needs a click only if it could carry something private out with it. Otherwise returns nothing."""
     typed = " ".join(message["content"] for message in chat if message["role"] == "user")
     steps = [json.loads(message["content"]) for message in chat if message["role"] == "step"]
-    if name == "search_web":
+    if name != "read_page":
         private = [step for step in steps if step["tool"] not in HARMLESS and step["result"] != NOTHING_SAID]
         if not private or _said(sent, chat):
             return None
-        return actions.card("Search the web for this?", sent, "These words go to You.com. I have looked at your files or other chats, so check that nothing private is in them.", "Search")
+        return actions.card("Search the web for this?", sent, f"These words go to {'open-meteo.com' if name == 'weather' else 'You.com'}. I have looked at your files or other chats, so check that nothing private is in them.", "Search")
     known = [file["url"] for step in steps for file in step["files"] if "url" in file] + re.findall(r"[^\s<>\"']+\.[^\s<>\"']+", typed)
     if web.same_place(sent) in map(web.same_place, known):
         return None

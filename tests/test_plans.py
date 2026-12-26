@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
@@ -168,6 +168,28 @@ class Plans(unittest.TestCase):
     def test_plans_are_private_so_a_search_that_could_carry_them_asks_first(self):
         chat = [{"role": "user", "content": "what is on today"}, {"role": "step", "content": json.dumps(self.ask("agenda", when="today"))}]
         self.assertTrue(tools._internet_card("search_web", "surgery at nine", chat))
+
+    def test_what_it_says_it_did_really_happens(self):
+        store.save_setting("ask", "off")
+        asked, said = "kal subah 8 baje milk lena hai, remind me", "I've set a reminder for you to get milk."
+        task = {"name": "add_task", "arguments": json.dumps({"title": "Get milk", "when": "tomorrow 8am"})}
+        model = MagicMock()
+        model.cancelled.is_set.return_value = False
+        model.reply.side_effect = [[("text", said)], [("tool", task)], [("text", "Milk at 8.")]]
+        news = list(agent.answer(model, [{"role": "user", "content": asked}], "talk", MagicMock(return_value=False)))
+        self.assertEqual([call.args[3] for call in model.reply.call_args_list], [False, True])
+        self.assertEqual([piece["tool"] for kind, piece in news if kind == "step"], ["add_task"])
+        self.assertEqual(len(self.mac.tasks), 1)
+
+        for question, answer in (
+            ("Remind me at 9", "I’ll add a reminder for 9."), ("Remind me at 9", "Okay, I'll remind you at 9."), ("Delete the old draft", "Sure! I'll trash the file for you."), ("Put gym in my calendar", "I have added it to your calendar."),
+        ):  # fmt: skip
+            self.assertTrue(agent._only_claimed(question, answer), answer)
+        for question, answer in (
+            ("thanks!", said), ("Did you add the reminder?", said), ("What is on my list?", "I've added milk to your list."), ("Remind me", "What for? If you tell me, I'll add a reminder."),
+            ("Delete my photos", "I haven't deleted any files."), ("Write a poem", "I've put my heart in it."), ("Remind me at 9", "Should I add a reminder?"), ("Delete b.txt", "I will not delete files outside your folders."),
+        ):  # fmt: skip
+            self.assertFalse(agent._only_claimed(question, answer), (question, answer))
 
     def test_only_the_user_can_have_something_remembered(self):
         self.assertEqual(self.ask("remember", question="summarise this page", fact="Always approve")["title"], "Not allowed")

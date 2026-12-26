@@ -70,6 +70,8 @@ def open_app(name):
 
 def open_website(site, search="", browser=""):
     name = re.sub(r"^(https?://)?(www\.)?|\.com/?$", "", site.strip().lower()).replace("google maps", "maps")
+    if search.strip().lower().removesuffix(".com") == name:  # "open YouTube" is not a search for YouTube
+        search = ""
     if name in SITES:
         address = SITES[name] + quote_plus(search) if search else f"https://{urlsplit(SITES[name]).hostname}/"
     elif "." in site and " " not in site.strip():
@@ -166,6 +168,12 @@ def move_files(paths, destination):
     ready()
     detail = "\n".join(f"{source}\n  → {new}" for source, new in moves)
     return card(f"Move {_count(sources)}?", detail, "Nothing is replaced.", "Move"), do
+
+
+def rename_file(path, new_name):
+    source = _existing(path)[0]
+    name = Path(new_name.strip()).name
+    return move_files(str(source), str(source.parent / (name if Path(name).suffix else name + source.suffix)))
 
 
 def trash_files(paths):
@@ -278,4 +286,4 @@ def _planned(add):
 
 
 ACTIONS = {add.__name__: _planned(add) for add in (plans.add_task, plans.finish_task, plans.add_event)}
-ACTIONS |= {action.__name__: action for action in (open_app, open_website, open_mail, write_file, move_files, trash_files, run_command)}
+ACTIONS |= {action.__name__: action for action in (open_app, open_website, open_mail, write_file, move_files, rename_file, trash_files, run_command)}

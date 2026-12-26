@@ -11,8 +11,9 @@ LOOK = r"(?:search(?: up| for)?|look(?: up| for)|find(?: me)?|play(?: me)?)"
 SITE = rf"(?P<site>{'|'.join(sorted(SITES, key=len, reverse=True))})(?:\.com)?"
 BROWSER = r"(?:google )?(?P<browser>chrome|safari)"
 THEN = r"[\s,]+(?:and |then |and then )?"
+TAB = rf"(?:(?:{OPEN} )?(?:a )?new (?:tab|window)(?: (?:in|on|with) {BROWSER.replace('browser', 'tab')})?{THEN})?"
 WAYS = [re.compile(way, re.I) for way in (
-    rf"(?:{OPEN} {BROWSER}{THEN})?(?:{OPEN} )?{SITE}(?: (?:in|on|with) {BROWSER.replace('browser', 'other')})?(?:{THEN}{LOOK} (?P<search>.+))?",
+    rf"(?:{OPEN} {BROWSER}{THEN})?{TAB}(?:{OPEN} )?{SITE}(?: (?:in|on|with) (?:a new tab(?: (?:in|on|with) )?)?(?:{BROWSER.replace('browser', 'other')})?)?(?:{THEN}{LOOK} (?P<search>.+))?",
     rf"{LOOK} (?P<search>.+) on {SITE}",
     rf"(?:search|look on) {SITE} for (?P<search>.+)",
 )]  # fmt: skip
@@ -33,7 +34,7 @@ def understand(question):
             search = re.sub(r"^for ", "", search)
             if MORE.search(search) or not (search or re.match(OPEN, asked, re.I)):
                 return None
-            browser = (parts.get("browser") or parts.get("other") or "").lower()
+            browser = (parts.get("browser") or parts.get("tab") or parts.get("other") or "").lower()
             return "open_website", {"site": site.lower(), "search": search, "browser": browser}, f"Here's {search} on {site}." if search else f"{site} is open."
     if found := MAIL.fullmatch(asked):
         account = "personal" if (found["account"] or "").lower() in ("personal", "private") else "official"

@@ -2,6 +2,65 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · Half the memory again, live weather, and small models for 8 GB
+
+The user wants Wisp to work on a Mac or a Windows laptop with 8 GB, asked for more models to be tried, and pasted a chat in which the weather, a flight search and "open YouTube" went wrong.
+
+### Memory
+
+3.0 GB of the 6.2 GB model file is a lookup table (`per_layer_token_embd`). The engine can leave it on the disk and read only the rows it needs, but does so by itself only for tables over 4 GB. `--lazy-mode on` in `model.py` switches it on.
+
+| Same questions, temperature 0 | Table in memory | Table on disk |
+|---|---|---|
+| Memory while awake | 5.4 GB | **3.5 GB** |
+| Writing speed | 29.7 tokens/s | 28.6 tokens/s |
+| Start | 2.9 s | 0.6 s |
+| Answers | | identical |
+
+Without a graphics chip (`--device none`, 4 threads of the M5) it took 4.6 GB and wrote 12.3 tokens/s.
+
+### Smaller models, same 34 tasks
+
+| Model | Spoken | Memory while awake |
+|---|---|---|
+| **Nemotron 3.5 Bolt E4B (in use)** | **68 of 68**, middle 2.2 s | 3.5 GB |
+| Nemotron 3.5 Bolt E2B | 60 of 68, middle 1.2 s | 1.8 GB |
+| Granite 4.2 3B | 23 of 34, middle 4.4 s | not measured, 2.2 GB file |
+| MiniCPM5 2B | 21 of 34, middle 1.5 s | not measured, 1.6 GB file |
+
+Typed, the model in use did 32 of 34. In both misses it asked a question back ("which airport?", "what is the draft called?"). The model stays. E2B is the one to try if 3.5 GB is still too much. The three trial files were deleted.
+
+### What went wrong in the user's chat
+
+| Found | Change |
+|---|---|
+| The search service had sent the temperature, but Wisp kept only the first 300 letters of the description and dropped the rest | `web.search` keeps up to 600 letters with the page's own text. The instructions say to give the prices and numbers found, not to send the user to a website |
+| No weather, only website names | A `weather` tool, from open-meteo.com, which needs no account. Only the name of the place is sent. It takes the largest town of that name: the first match for "Bangalore" was Bangalore Town in Pakistan. Same rules as a web search |
+| "Open a new tab in Safari and open YouTube" went to the model, which searched YouTube for "YouTube" | `shortcuts.py` understands new tabs. `open_website` drops a search that is only the site's own name |
+| It sounded like a help desk | The "Good friend" manner is warmer |
+
+### Found while testing
+
+- Renaming failed when the model left out the new name. One field meant either a folder or a new name; clearer wording made it worse (0 of 8). A tool of its own, `rename_file`, fixed it (12 of 12, then 8 of 8).
+- The model once miscopied a digit of a long folder address. It now gets `~/Documents` instead of the full address.
+- Asked in Hindi, by typing, the model once said "I've set a reminder" without setting one. If the user asked for something, the answer says it is done or will be, and no tool was used, Wisp now asks the model again with `tool_choice: required` (`agent._only_claimed`). "Thanks" or "did you add it?" never trigger it, and an action the user did not ask for still needs a card.
+- My practice folder did not redirect `~`, so requests with `~` were refused. That made the first scores of the small models too low. All four models were run again after correcting it.
+
+### In the real app, with recorded voices
+
+"Hey Wisp" woke it after 1.8 s. "What is the weather now in Bangalore?" was answered 8.8 s after the last word, of which about 2 s are the weather service. YouTube in a new Safari tab opened after 1.4 s, a YouTube search after 1.3 s. No cards, and the main window never came to the front.
+
+### Known limits
+
+- "Make me a study plan", spoken at the start of a chat, only adds a task called "study plan".
+- It now also searches for a few questions it could answer itself, such as "what is inflation?".
+- For flights it gives the usual prices from the search results, not the fares of one day.
+
+### Not tested
+
+- A Mac with 8 GB. The figures above are from a Mac with 16 GB.
+- Windows. Wisp does not run there: the creature's windows, the calendar, the Trash, file search, the app itself and the two sandboxes use parts of macOS.
+
 ## 26 December 2026 · A new model: Nemotron 3.5 Bolt
 
 The user cannot spare 10 GB of memory for the model. They asked about Groq and DeepSeek, and want everything to run on this Mac, with internet access.

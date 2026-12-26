@@ -21,11 +21,12 @@ LOG_FILE = DATA / "model.log"
 PID_FILE = DATA / "model.pid"
 
 # The best settings from the milestone 0 tests (see docs/PRD.md, section 3).
-SERVER_OPTIONS = ["-ngl", "99", "-c", "8192", "-np", "1", "-ub", "128", "--cache-ram", "0", "--no-ui", "--offline"]
+# "--lazy-mode on" leaves a 3 GB table of the model on the disk and reads only the rows it needs. Same answers, same speed.
+SERVER_OPTIONS = ["-ngl", "99", "--lazy-mode", "on", "-c", "8192", "-np", "1", "-ub", "128", "--cache-ram", "0", "--no-ui", "--offline"]
 SAMPLING = {"temperature": 1.0, "top_p": 0.95, "top_k": 0, "min_p": 0.0}  # what its makers advise
 THINKING_TOKENS = {"talk": 0, "quick": 0, "think": 1500}  # without a limit it can silently count every word
 MAX_REPLY_TOKENS = {"talk": 400, "quick": 3000, "think": 3000}
-IDLE_SECONDS = 60  # then it gives its 6 GB back. Waking takes about a second and starts at the first letter
+IDLE_SECONDS = 60  # then it gives its 3.5 GB back. Waking takes about a second and starts at the first letter
 IDLE_SECONDS_WHEN_FULL = 10  # when other apps are short of memory
 
 
@@ -55,7 +56,7 @@ class Model:
         self._stop_leftover()
         threading.Thread(target=self._unload_when_idle, daemon=True).start()
 
-    def reply(self, messages, mode, tools=()):
+    def reply(self, messages, mode, tools=(), must_call=False):
         """Yield ("thinking", text) and ("text", text) as the model writes, then ("tool", request) for each tool it wants."""
         with self.lock:
             try:
@@ -63,7 +64,7 @@ class Model:
                     begun = False
                     try:
                         self._start(messages, tools)
-                        for kind, piece in self._stream(messages, mode, tools):
+                        for kind, piece in self._stream(messages, mode, tools, must_call=must_call):
                             begun = begun or kind != "thinking"
                             yield kind, piece
                         return

@@ -1,6 +1,7 @@
 """One request, start to finish: ask the model, run the tools it asks for, repeat."""
 
 import json
+import re
 from datetime import date
 
 import safety
@@ -14,7 +15,7 @@ MAX_ROUNDS = 8
 MAX_BYTES = 10_500
 
 TONES = {  # the name shown in Settings, and what the model is told
-    "friend": ("Good friend", "Talk like a close friend: warm, relaxed, everyday words, short sentences."),
+    "friend": ("Good friend", "Talk like a close friend who is happy to hear from them: warm, cosy and relaxed, with everyday words and contractions. React to what they say like a person would, then help. Never sound like a manual or a help desk."),
     "playful": ("Playful", "Talk like a funny friend: a light joke or a little teasing, never instead of the answer."),
     "gentle": ("Gentle", "Talk like a calm, patient friend: kind, encouraging and never in a hurry."),
     "brief": ("To the point", "Be polite and plain. Give the answer with no small talk."),
@@ -37,10 +38,28 @@ open_mail shows the user their mail, but you cannot read it, so never say what a
 Write equations, but not prices or single numbers, in LaTeX between \\( and \\), or between \\[ and \\] on its own line."""
 
 
-ONLINE = "Use search_web, then read_page if needed, for anything recent and for facts you could get wrong, such as names, dates and prices, and name the website you used. If a search does not work, give the answer you know and add that you could not check it."
+ONLINE = "Use search_web, then read_page if needed, for anything recent and for facts you could get wrong, such as names, dates and prices, and name the website you used. The results often hold the answer already: tell the user the prices, times and numbers in them, instead of sending the user to a website. If they lack a part, such as prices for one exact day, give what is there and say which part is missing. If a search does not work, give the answer you know and add that you could not check it."
 OFFLINE = "You have no internet access."
 # It stands before the request: after it, small models answer "I'll set a reminder" instead of setting one.
 ALOUD = "(The user is speaking and will hear your answer. If something has to be done, use the tool first. Then answer in one to three short sentences that contain the facts the user wants, without lists or symbols.)\n"
+
+
+LOOKING = ("find_files", "list_files", "read_file", "search_chats", "agenda", "calculate", "weather", "search_web", "read_page")  # these change nothing
+
+# Small models sometimes say "I've set a reminder" without setting one.
+ASKED = re.compile(r"\b(remind|add|put|set|save|write|make|create|move|rename|delete|remove|get rid|trash|throw|schedule|tick)\b", re.I)
+ASKED_ABOUT = re.compile(r"^\W*(did|have|has|is|are|was|were|what|when|which|where|who|why|how)\b|\b(did|have) you\b", re.I)
+CLAIM = re.compile(
+    r"\bI(['’]ve|['’]ll| have| will| just)\b.*\b(set|add(ed)?|put|saved?|written|write|created?|moved?|renamed?|deleted?|removed?|trash(ed)?|scheduled?|tick(ed)?)\b"
+    r".*\b(reminders?|calendar|events?|tasks?|list|files?|folder|draft|trash|photos?|documents|downloads)\b"
+    r"|\bI(['’]ll| will) (also )?remind you\b", re.I)  # fmt: skip
+OFFER = re.compile(r"\b(if|want|once|as soon as|tell me|would you|not|unable)\b|n['’]t\b|\?", re.I)
+
+
+def _only_claimed(question, said):
+    """Whether the user asked for something and the answer says it is done, or will be."""
+    sentences = re.split(r"(?<=[.!?])\s+|\n", said)
+    return bool(ASKED.search(question)) and not ASKED_ABOUT.search(question) and any(CLAIM.search(one) and not OFFER.search(one) for one in sentences)
 
 
 def answer(model, saved, mode, approve, aloud=False):
@@ -60,12 +79,14 @@ def answer(model, saved, mode, approve, aloud=False):
         messages += _as_messages(step, len(messages))
         chat.append({"role": "step", "content": json.dumps(step)})
         yield "step", step
+    acted = must_call = False
     for _ in range(MAX_ROUNDS):
-        calls = []
-        for kind, piece in model.reply(messages, mode, tools.available()):
+        calls, said = [], ""
+        for kind, piece in model.reply(messages, mode, tools.available(), must_call):
             if kind == "tool":
                 calls.append(piece)
             else:
+                said += piece if kind == "text" else ""
                 yield kind, piece if kind == "text" else ""
         for call in calls:
             if model.cancelled.is_set():
@@ -79,8 +100,12 @@ def answer(model, saved, mode, approve, aloud=False):
             if (step["decision"] == "declined" or len(calls) == 1) and (reply := tools.quick_reply(step, question)):
                 yield "text", reply
                 return
-        if not calls:
+        if not calls and (acted or not _only_claimed(question, said)):
             return
+        if not calls:
+            yield "text", "\n\n"
+        must_call = not calls  # what it said it did still has to happen
+        acted = acted or must_call or any(call["name"] not in LOOKING for call in calls)
     yield "text", "I stopped because this was taking too many steps. Try asking for one part at a time."
 
 
@@ -123,7 +148,7 @@ def _instructions():
         manner += f" Call the user {chosen['call_me']}, now and then, not in every message."
     if chosen["extra"]:
         manner += f"\nThe user also told you: {chosen['extra']}"
-    folders = ", ".join(str(folder) for folder in safety.folders()) or "none yet; the user can add some with the Folders button"
+    folders = ", ".join(f"~/{folder.relative_to(safety.HOME)}" if folder.is_relative_to(safety.HOME) else str(folder) for folder in safety.folders()) or "none yet; the user can add some with the Folders button"
     internet = ONLINE if chosen["internet"] == "on" else OFFLINE
     return INSTRUCTIONS.format(name=name(), manner=manner, folders=folders, internet=internet)
 

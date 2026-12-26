@@ -86,11 +86,18 @@ class Permission(unittest.TestCase):
         self.assertEqual(step["decision"], "approved")
         web.search.assert_called_once_with(card["detail"])
 
+    def test_the_weather_follows_the_same_rules_as_a_search(self):
+        with patch.object(web, "weather", return_value=("Pune", "24 °C")) as weather:
+            ask = lambda place, *chat: tools.run("weather", json.dumps({"place": place}), "", lambda card: False, chat)
+            self.assertEqual(ask("Pune", said("weather in Pune?"), did("read_file"))["title"], "Checked the weather in Pune")
+            self.assertEqual(ask("Pune account 4417", said("weather in Pune?"), did("read_file"))["decision"], "declined")
+            weather.assert_called_once()
+
     def test_it_can_be_switched_off(self):
         self.assertIn(agent.ONLINE, agent._instructions())
         store.save_setting("internet", "off")
         names = {tool["function"]["name"] for tool in tools.available()}
-        self.assertEqual(names & {"search_web", "read_page"}, set())
+        self.assertEqual(names & {"weather", "search_web", "read_page"}, set())
         self.assertIn(agent.OFFLINE, agent._instructions())
         self.assertEqual(self.use("search_web", "mango")[0]["title"], "Not allowed")
         web.search.assert_not_called()
@@ -160,6 +167,27 @@ class Fetching(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "busy"):
                 web.search("mango")
             self.assertEqual(fetch.call_count, 3)
+
+    def test_the_text_of_the_results_is_kept(self):
+        page = {"title": "Weather", "url": "https://sky.org", "description": "Now.", "snippets": ["24 degrees", "Dry " * 400]}
+        with patch.object(web, "_fetch", return_value=("", json.dumps({"result": {"content": [{"type": "text", "text": json.dumps({"results": {"web": [page]}})}]}}))):
+            summary = web.search("weather")[0][2]
+        self.assertTrue(summary.startswith("Now. 24 degrees Dry"))
+        self.assertEqual(len(summary), web.SUMMARY)
+
+    def test_the_weather_is_for_the_largest_town_and_old_names_work(self):
+        towns = [{"name": "Bengaluru", "latitude": 1, "longitude": 1, "population": 5, "country": "Nowhere"}, {"name": "Bengaluru", "admin1": "Karnataka", "country": "India", "latitude": 12.9, "longitude": 77.5, "population": 8_000_000}, {"name": "Bengaluru Airport", "latitude": 2, "longitude": 2}]
+        days = {"time": ["2026-12-26", "2026-12-27", "2026-12-28"], "weather_code": [0, 61, 3], "temperature_2m_max": [28.6, 27, 26], "temperature_2m_min": [17.6, 18, 16], "precipitation_probability_max": [4, 80, None]}
+        now = {"temperature_2m": 23.7, "apparent_temperature": 23.2, "weather_code": 2, "wind_speed_10m": 12.1}
+        with patch.object(web, "_fetch", side_effect=[("", json.dumps({"results": towns})), ("", json.dumps({"current": now, "daily": days}))]) as fetch:
+            where, text = web.weather("Bangalore, India")
+        self.assertIn("name=Bengaluru&", fetch.call_args_list[0].args[0])
+        self.assertIn("latitude=12.9&", fetch.call_args_list[1].args[0])
+        self.assertEqual(where, "Bengaluru, Karnataka, India")
+        self.assertIn("24 °C, feels like 23 °C, partly cloudy", text)
+        self.assertIn("Tomorrow: 18 to 27 °C, rain, 80% chance of rain\nMonday 28 December: 16 to 26 °C, cloudy", text)
+        with patch.object(web, "_fetch", return_value=("", json.dumps({"results": [towns[2]]}))), self.assertRaisesRegex(ValueError, "no town"):
+            web.weather("Bengaluru")
 
     def test_problems_are_explained(self):
         for answer, problem in (("HTTP/1.1 404 Not Found\r\n\r\n", "error 404"), ("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n\r\n", "not a page with text")):

@@ -22,6 +22,8 @@ class Shortcuts(unittest.TestCase):
             ("Hey, can you open Chrome, open YouTube and search up rain sounds?", "open_website", {"site": "youtube", "search": "rain sounds", "browser": "chrome"}),
             ("Search Google for train times, please.", "open_website", {"site": "google", "search": "train times", "browser": ""}),
             ("Play Yellow by Coldplay on YouTube", "open_website", {"site": "youtube", "search": "Yellow by Coldplay", "browser": ""}),
+            ("open a new tab in safari and open youtube", "open_website", {"site": "youtube", "search": "", "browser": "safari"}),
+            ("Open YouTube in a new tab.", "open_website", {"site": "youtube", "search": "", "browser": ""}),
             ("Open my official mail.", "open_mail", {"account": "official"}),
             ("open my personal email for me", "open_mail", {"account": "personal"}),
             ("Open the Notes app.", "open_app", {"name": "Notes"}),

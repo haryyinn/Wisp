@@ -34,11 +34,20 @@ Checked on this machine on 24 December 2026.
 
 | | Inkling 2 Mini | Nemotron 3.5 Bolt |
 |---|---|---|
-| Memory while awake | about 10 GB | 5 to 6 GB |
-| 34 real tasks | 68 of 68 | 67 of 68 by voice, 34 of 34 typed |
-| Middle time per task | 10.6 s, or 18.8 s with several steps | about 4 s |
+| Memory while awake | about 10 GB | about 3.5 GB (5 to 6 GB before `--lazy-mode on`) |
+| 34 real tasks | 68 of 68 | 68 of 68 by voice, 32 of 34 typed |
+| Middle time per task | 10.6 s, or 18.8 s with several steps | 2.2 s |
 | Reading its instructions the first time | about 25 s | 2 s |
 | Ordinary questions | Richer answers, notices more | Right but short, weak at open plans |
+
+**Smaller models for computers with 8 GB, tried on 26 December 2026** (34 spoken tasks):
+
+| Model | Tasks done | Memory while awake |
+|---|---|---|
+| **Nemotron 3.5 Bolt E4B, table on disk (in use)** | 68 of 68 | about 3.5 GB |
+| Nemotron 3.5 Bolt E2B, table on disk | 60 of 68 | 1.8 GB |
+| Granite 4.2 3B | 23 of 34 | not measured (2.2 GB file) |
+| MiniCPM5 2B | 21 of 34 | not measured (1.6 GB file) |
 
 It sometimes writes a request for a tool as ordinary text. `model.py` recognises that and asks again with `tool_choice: required`. The rest of this section is how Inkling was chosen and tested before.
 
@@ -235,13 +244,15 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 | `find_files` | Finds files by description, then opens the match in its usual app or lists matches to click. Refuses to open scripts, installers and apps | No, when you asked for it |
 | `search_chats` | Searches what was said in earlier Wisp chats | No |
 | `search_web` | Searches the web through You.com's free service, which needs no account. At most 100 searches a day | Only if the chat has read something private and the search words include words you did not type |
+| `weather` | The weather now and for a week, from open-meteo.com, which needs no account. Only the name of the place is sent | Same rule as `search_web` |
 | `read_page` | Reads one public web page | Only if the address did not come from you or a search result |
 | `search_history` | Searches imported Claude and ChatGPT chats | No |
 | `open_app` | Opens an installed Mac app | No |
 | `open_website`, `open_mail` | Shows a website, or your mail, in your browser, already searched | Only for ideas that are not yours |
 | `draw` | Shows a flowchart, mind map or bar chart on the whiteboard | No |
 | `write_file` | Creates or changes a plain text file, showing the change first. The old version goes to the Trash | Only for ideas that are not yours |
-| `move_files` | Moves or renames files, all listed on one card. Never replaces an existing file | Only for ideas that are not yours |
+| `move_files` | Moves files, all listed on one card. Never replaces an existing file | Only for ideas that are not yours |
+| `rename_file` | Gives one file a new name in its own folder. Never replaces an existing file | Only for ideas that are not yours |
 | `trash_files` | Moves files to the Trash, all listed on one card; never deletes permanently | Only for ideas that are not yours |
 | `add_task`, `add_event`, `finish_task` | Adds to the Wisp list or calendar, or ticks off a task in it | No |
 | `agenda` | Reads your reminders and calendars | No |

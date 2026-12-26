@@ -7,6 +7,7 @@ import re
 import socket
 import ssl
 import time
+from datetime import date
 from html.parser import HTMLParser
 from urllib.parse import quote, urljoin, urlsplit
 
@@ -16,6 +17,7 @@ SEARCH = "https://api.you.com/mcp/free"  # open to programs without an account, 
 SECONDS = 10
 MAX_BYTES = 2_000_000
 RESULTS = 5
+SUMMARY = 600  # letters of each result, which often hold the answer already
 WAITS = (0, 2, 4)  # the service is often busy for a second or two: seconds to wait before each try
 
 
@@ -32,7 +34,37 @@ def search(words):
         raise ValueError("the free search service is busy. Try again in a minute. It allows 100 searches a day")
     found = json.loads(result["content"][0]["text"])["results"]
     pages = [page for kind in ("web", "news") for page in found.get(kind, [])]
-    return [(_plain(page["title"]), page["url"], _plain(page.get("description", ""))[:300]) for page in pages[:RESULTS]]
+    return [(_plain(page["title"]), page["url"], _plain(" ".join([page.get("description") or "", *(page.get("snippets") or [])]))[:SUMMARY]) for page in pages[:RESULTS]]
+
+
+# The weather service knows only the names of today.
+RENAMED = {"bangalore": "Bengaluru", "bombay": "Mumbai", "madras": "Chennai", "calcutta": "Kolkata", "mysore": "Mysuru", "mangalore": "Mangaluru", "trivandrum": "Thiruvananthapuram", "cochin": "Kochi", "baroda": "Vadodara", "pondicherry": "Puducherry"}
+SKY = {0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "cloudy", 45: "foggy", 48: "foggy", 95: "thunderstorms", 96: "thunderstorms with hail", 99: "thunderstorms with hail"}
+SKY |= {code: word for word, codes in {"drizzle": range(51, 58), "rain": range(61, 68), "snow": range(71, 78), "rain showers": range(80, 83), "snow showers": (85, 86)}.items() for code in codes}
+
+
+def weather(place):
+    """The weather now and for a week, from open-meteo.com, which needs no account. Only the name of the place is sent."""
+    name = place.split(",")[0].strip()
+    name = RENAMED.get(name.lower(), name)
+    _, reply = _fetch(f"https://geocoding-api.open-meteo.com/v1/search?name={quote(name)}&count=10&language=en")
+    towns = [town for town in json.loads(reply).get("results", []) if town.get("population")]
+    if not towns:
+        raise ValueError(f"no town called {name} was found")
+    town = max(towns, key=lambda town: town["population"])
+    _, reply = _fetch(
+        f"https://api.open-meteo.com/v1/forecast?latitude={town['latitude']}&longitude={town['longitude']}&timezone=auto"
+        "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+    )
+    found = json.loads(reply)
+    now, days = found["current"], found["daily"]
+    where = ", ".join(dict.fromkeys(part for part in (town["name"], town.get("admin1"), town.get("country")) if part))
+    lines = [f"Now in {where}: {now['temperature_2m']:.0f} °C, feels like {now['apparent_temperature']:.0f} °C, {SKY.get(now['weather_code'], 'mixed')}, wind {now['wind_speed_10m']:.0f} km/h."]
+    for number, day in enumerate(days["time"]):
+        label = ("Today", "Tomorrow")[number] if number < 2 else f"{date.fromisoformat(day):%A %d %B}"
+        rain = days["precipitation_probability_max"][number]
+        lines.append(f"{label}: {days['temperature_2m_min'][number]:.0f} to {days['temperature_2m_max'][number]:.0f} °C, {SKY.get(days['weather_code'][number], 'mixed')}" + (f", {rain}% chance of rain" if rain is not None else ""))
+    return where, "\n".join(lines)
 
 
 def read(address):

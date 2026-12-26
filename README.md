@@ -6,7 +6,7 @@ A private assistant that runs on your Mac, with a small animated creature on you
 
 ## Set it up on a new Mac
 
-It needs a Mac with Apple silicon, 16 GB of memory and about 8 GB of free disk space. It has been tested on one Mac, a MacBook Air M5.
+It needs a Mac with Apple silicon and about 8 GB of free disk space. It has been tested on one Mac, a MacBook Air M5 with 16 GB of memory. The model needs about 3.5 GB while it is awake, so 8 GB of memory should be enough, but nobody has tried that yet. There is no Windows version.
 
 1. Install the tools: `brew install uv llama.cpp whisper.cpp`
 2. Download `Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf` (6.2 GB) from [NVIDIA on Hugging Face](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB) and put it in a folder named `models` inside this project.
@@ -46,7 +46,7 @@ uv run python app/main.py
 - **Quick** is for everyday questions. **Think** is slower and better for maths.
 - Return sends, Shift+Return adds a line, Esc stops an answer.
 - **Folders** (bottom left) sets where it may look. It sees nothing until you add one. You can allow your whole home folder: passwords, mail, messages and browser data stay off limits.
-- It can **search the web and read pages**. Ask "what's the weather in London?" or "what does this page say?". It asks first if a search would include something from your files or chats. Settings has a switch that turns the internet off.
+- It can **search the web and read pages**. Ask "what's the weather in London?" or "what does this page say?". The weather comes from open-meteo.com and gets only the name of the place; searches go to You.com. It asks first if a search would include something from your files or chats. Settings has a switch that turns the internet off.
 - **"Hey Wisp"** starts a conversation. Say it, then what you want, in one go or after a short pause. The creature listens, answers aloud, and listens again, so you just keep talking. A small bubble shows the latest words. There is no chat window to type in, but the conversation is saved with your other chats.
 - **End the conversation** with "thanks", "bye" or "that's all", by saying nothing for 8 seconds, or with End, Esc or a click on the creature. Say "Hey Wisp" while it is thinking to interrupt it.
 - For "Hey Wisp" the microphone stays on while Wisp is open, and macOS shows its orange dot. Only the first second after a pause is checked, on this Mac, and forgotten at once. Settings, Voice, turns it off. It works once you have allowed the microphone.
@@ -70,7 +70,7 @@ uv run python app/main.py
 - **Click the creature** and a speech bubble opens over its head to talk in. Click again, press Esc or × to close it. It shows the same chats as the full window. Double-click opens the full window. Stroke it up and down, without pressing, to pet it. Clicking it while it sleeps startles it.
 - **Feed it:** drag the berry from the menu bar onto the desktop and let go to throw it, or click the berry to toss one. The creature goes to get it.
 - Click a grey line such as "Read orders.xlsx" to see exactly what it found.
-- The model uses about 9.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes 2 to 5 seconds. The first time, or after an update or a change to the folders or how it talks, it takes up to 30. During a conversation it stays awake.
+- The model uses about 3.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes about a second. The first time, or after an update or a change to the folders or how it talks, it takes a few seconds more. During a conversation it stays awake.
 
 ## What is where
 
@@ -99,7 +99,7 @@ uv run python app/main.py
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |
 | `models/` | The model file, and the voice files in `voice/` |
-| `data/` | Your chats (`wisp.db`), the model's log, and a 0.6 GB `.ready` file that lets the model start quickly. That one can be deleted; it is made again |
+| `data/` | Your chats (`wisp.db`), the model's log, and a 0.1 GB `.ready` file that lets the model start quickly. That one can be deleted; it is made again |
 
 ## If something goes wrong
 

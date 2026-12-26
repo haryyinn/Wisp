@@ -94,7 +94,7 @@ class SavedInstructions(unittest.TestCase):
 
     def answers(self, *attempts):
         """Ask once, with the model behaving like this on each attempt. Returns what was shown, any problem, and the number of starts."""
-        def stream(*_):
+        def stream(*_, **__):
             for piece in next(tries):
                 if isinstance(piece, Exception):
                     raise piece
