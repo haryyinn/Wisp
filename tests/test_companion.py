@@ -349,9 +349,12 @@ class SmallChat(unittest.TestCase):
     def setUp(self):
         with patch.object(main, "Model"), patch.object(main, "Voice"):  # no test opens the microphone
             self.api = main.Api()
-        settings = patch.object(main.store, "settings", return_value=dict(main.store.SETTINGS))
-        settings.start()
-        self.addCleanup(settings.stop)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        change = patch.object(main.store, "DATABASE", Path(folder.name) / "data" / "test.db")
+        change.start()
+        self.addCleanup(change.stop)
+        main.store.setup()
         self.api._window, self.api._small, self.api._companion = MagicMock(), MagicMock(), MagicMock()
 
     def test_quitting_closes_both_windows(self):
