@@ -23,6 +23,7 @@ class Settings(unittest.TestCase):
             patch.object(store, "DATABASE", Path(folder.name) / "data" / "test.db"),
             patch.object(safety, "CONFIG", Path(folder.name) / "config.json"),
             patch.object(main, "Model"),
+            patch.object(main, "Voice"),
             patch.object(main.AppHelper, "callAfter"),
         ):
             change.start()

@@ -316,7 +316,7 @@ class Status(unittest.TestCase):
     """The creature must show what is really happening, not a guess."""
 
     def setUp(self):
-        with patch.object(main, "Model"):
+        with patch.object(main, "Model"), patch.object(main, "Voice"):  # no test opens the microphone
             self.api = main.Api()
         self.api._companion = MagicMock()
 
@@ -347,8 +347,11 @@ class Status(unittest.TestCase):
 
 class SmallChat(unittest.TestCase):
     def setUp(self):
-        with patch.object(main, "Model"):
+        with patch.object(main, "Model"), patch.object(main, "Voice"):  # no test opens the microphone
             self.api = main.Api()
+        settings = patch.object(main.store, "settings", return_value=dict(main.store.SETTINGS))
+        settings.start()
+        self.addCleanup(settings.stop)
         self.api._window, self.api._small, self.api._companion = MagicMock(), MagicMock(), MagicMock()
 
     def test_quitting_closes_both_windows(self):
