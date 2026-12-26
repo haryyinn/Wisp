@@ -44,7 +44,7 @@ OFFLINE = "You have no internet access."
 ALOUD = "(The user is speaking and will hear your answer. If something has to be done, use the tool first. Then answer in one to three short sentences that contain the facts the user wants, without lists or symbols.)\n"
 
 
-LOOKING = ("find_files", "list_files", "read_file", "search_chats", "agenda", "calculate", "weather", "search_web", "read_page")  # these change nothing
+LOOKING = ("find_files", "list_files", "read_file", "search_chats", "agenda", "calculate", "weather", "search_web", "read_page", "read_note")  # these change nothing
 
 # Small models sometimes say "I've set a reminder" without setting one.
 ASKED = re.compile(r"\b(remind|add|put|set|save|write|make|create|move|rename|delete|remove|get rid|trash|throw|schedule|tick)\b", re.I)

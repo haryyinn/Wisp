@@ -251,11 +251,13 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 | `open_website`, `open_mail` | Shows a website, or your mail, in your browser, already searched | Only for ideas that are not yours |
 | `draw` | Shows a flowchart, mind map or bar chart on the whiteboard | No |
 | `write_file` | Creates or changes a plain text file, showing the change first. The old version goes to the Trash | Only for ideas that are not yours |
+| `add_to_file` | Adds lines at the end of a plain text file. The old version goes to the Trash | Only for ideas that are not yours |
 | `move_files` | Moves files, all listed on one card. Never replaces an existing file | Only for ideas that are not yours |
 | `rename_file` | Gives one file a new name in its own folder. Never replaces an existing file | Only for ideas that are not yours |
 | `trash_files` | Moves files to the Trash, all listed on one card; never deletes permanently | Only for ideas that are not yours |
 | `add_task`, `add_event`, `finish_task` | Adds to the Wisp list or calendar, or ticks off a task in it | No |
 | `agenda` | Reads your reminders and calendars | No |
+| `new_note`, `add_to_note`, `read_note` | Writes, adds to or reads a note in the Notes app, through macOS Accessibility. Never deletes, replaces or shares | No |
 | `remember` | Saves a fact. Works only when your own message asks for it, so a web page cannot plant one | No |
 | `quit_app` | Quits an app the normal way (milestone 5, with the morning briefing) | Yes, or automatic |
 | `sort_mail` | Moves messages between mail folders | Yes, always |
@@ -263,7 +265,7 @@ Wisp starts when you log in and keeps running quietly when its window is closed.
 
 ### Not in version 1
 
-Windows (section 7 explains why), 3D characters, live connection to Claude or ChatGPT, a wake word, sending or deleting email, image input, controlling other apps by mouse, multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
+Windows (section 7 explains why), 3D characters, live connection to Claude or ChatGPT, a wake word, sending or deleting email, image input, controlling other apps by mouse (from 26 December 2026 it can write in Notes, without the mouse), multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
 
 ## 5. Accuracy
 
@@ -284,6 +286,7 @@ The main risk is the model running something harmful, by mistake or because a fi
 | Automatic mode | Off by default. Can be switched on for three jobs only: quitting unused apps, adding tasks, and adding events to its own calendar |
 | Mail reading | An email could contain hidden instructions. The step that reads mail has no tools: it can only return a folder, a to-do and a date, which ordinary code checks |
 | Mac app control | Uses fixed scripts we write for Mail, Calendar and Reminders. The model fills in values and never writes the script |
+| Working in Notes | `hands.py` finds buttons and fields by the names macOS gives them. It takes no pictures of the screen and does not use the mouse or keyboard. The only buttons it can press are New Note and Notes, which shows the list. The Apple menu, which holds Shut Down and your recent files, is never read. It writes only after checking that the right note is open, and only at its end |
 | Folders | File tools work only in folders you allow, checked after resolving shortcuts and `..`. Your home folder is allowed since 26 December |
 | Always off limits | `~/Library` (mail, messages, browser data, Keychains) apart from your cloud drives, `~/.ssh` and other hidden files, password files, and Wisp's own code and settings |
 | Internet | Only `search_web` and `read_page`, never commands. No cookies, sign-in or name is sent. Addresses on this Mac or your home network are refused, and so are sign-in details inside an address. One switch in Settings turns it all off |

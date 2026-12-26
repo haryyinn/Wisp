@@ -47,6 +47,7 @@ uv run python app/main.py
 - Return sends, Shift+Return adds a line, Esc stops an answer.
 - **Folders** (bottom left) sets where it may look. It sees nothing until you add one. You can allow your whole home folder: passwords, mail, messages and browser data stay off limits.
 - It can **search the web and read pages**. Ask "what's the weather in London?" or "what does this page say?". The weather comes from open-meteo.com and gets only the name of the place; searches go to You.com. It asks first if a search would include something from your files or chats. Settings has a switch that turns the internet off.
+- **Notes:** "Make a note called packing list with socks and a charger", "add eggs to my shopping note", "what does my trip note say?". It cannot delete, change or share a note. The first time, macOS shows where to allow it: System Settings, Privacy & Security, Accessibility.
 - **"Hey Wisp"** starts a conversation. Say it, then what you want, in one go or after a short pause. The creature listens, answers aloud, and listens again, so you just keep talking. A small bubble shows the latest words. There is no chat window to type in, but the conversation is saved with your other chats.
 - **End the conversation** with "thanks", "bye" or "that's all", by saying nothing for 8 seconds, or with End, Esc or a click on the creature. Say "Hey Wisp" while it is thinking to interrupt it.
 - For "Hey Wisp" the microphone stays on while Wisp is open, and macOS shows its orange dot. Only the first second after a pause is checked, on this Mac, and forgotten at once. Settings, Voice, turns it off. It works once you have allowed the microphone.
@@ -81,6 +82,7 @@ uv run python app/main.py
 | `app/tools.py` | Calculator, earlier chats, and finding, listing, reading and opening files |
 | `app/actions.py` | Everything that changes something, and the card that shows it |
 | `app/shortcuts.py` | Clear everyday requests that need no model |
+| `app/hands.py` | Works in other apps, so far only Notes |
 | `app/plans.py` | Reminders, calendar, and understanding dates |
 | `app/board.py` | The whiteboard window, and turning lines of text into boxes and arrows |
 | `app/web.py` | Searches the web and reads public pages |

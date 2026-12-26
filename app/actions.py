@@ -15,6 +15,7 @@ import threading
 from pathlib import Path
 from urllib.parse import quote_plus, urlsplit
 
+import hands
 import plans
 import safety
 import store
@@ -137,6 +138,19 @@ def write_file(path, content):
     lines = list(difflib.unified_diff(old.splitlines(), content.splitlines(), lineterm=""))[2:]
     changes = "\n".join("…" if line.startswith("@@") else line for line in lines) or "Only the blank space at line ends changes."
     return card(f"Change {target.name}?", changes, f"+ is added, - is removed. In {target.parent}. The old version goes to the Trash.", "Change"), do
+
+
+def add_to_file(path, content):
+    """Like write_file, but the model does not have to repeat what is in the file, so nothing can get lost."""
+    target = safety.check(path)
+    old = target.read_text() if target.exists() else ""
+    words, write = write_file(path, old + ("\n" if old and not old.endswith("\n") else "") + content.rstrip("\n") + "\n")
+
+    def do():
+        write()
+        return f"Added it to {target.name}", f"Added at the end of {target}."
+
+    return words, do
 
 
 def move_files(paths, destination):
@@ -276,7 +290,7 @@ def _count(paths):
 
 
 def _planned(add):
-    """The same card for everything in plans.py."""
+    """The same card for everything in plans.py and hands.py."""
 
     def action(**inputs):
         *words, do = add(**inputs)
@@ -285,5 +299,5 @@ def _planned(add):
     return action
 
 
-ACTIONS = {add.__name__: _planned(add) for add in (plans.add_task, plans.finish_task, plans.add_event)}
-ACTIONS |= {action.__name__: action for action in (open_app, open_website, open_mail, write_file, move_files, rename_file, trash_files, run_command)}
+ACTIONS = {add.__name__: _planned(add) for add in (plans.add_task, plans.finish_task, plans.add_event, hands.new_note, hands.add_to_note, hands.read_note)}
+ACTIONS |= {action.__name__: action for action in (open_app, open_website, open_mail, write_file, add_to_file, move_files, rename_file, trash_files, run_command)}

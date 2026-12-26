@@ -2,6 +2,55 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 26 December 2026 · Working in another app, starting with Notes
+
+The user wants Wisp to be like Skydive, but on this Mac only: clicking and typing in other apps, one app first.
+
+### How it works
+
+- `app/hands.py` uses macOS Accessibility, the names macOS gives to buttons and fields. No pictures of the screen, no mouse, no keyboard, no new software. Reading a small window took 0.15 s.
+- Three tools: `new_note`, `add_to_note`, `read_note`.
+
+### Safety, enforced by the code and not by the model
+
+| Rule | How |
+|---|---|
+| One app, two buttons | The app's identity, "New Note" and "Notes" (it shows the list) are fixed in the code. The model gives only a title and text |
+| The Apple menu is never read | It holds Shut Down, Log Out and the names of recent files, in every app |
+| Text is only added | The cursor is put behind the last letter first, so nothing that is selected is replaced |
+| Never in the wrong note | Its first line must match the title, or a new note must be empty, before anything is written |
+| It says so when it fails | The text must really be in the note afterwards |
+| Notes cannot give orders | What a note says counts as written by others: later actions the user did not ask for, and searches with its words, need a card |
+
+### Found with the real model
+
+| Found | Change |
+|---|---|
+| One tool with a field for "New Note, or a title": 5 of 16. The model put the new title there | Three plain tools: 19 of 20 |
+| It said "I made a new note" after the tool had failed | Every failed action now starts with "FAILED" and "Do not say it is done" (`tools.run`) |
+| "My shopping note" was not found, the note is called Shopping | Words such as my, the and note do not count (`hands._same`) |
+| "Add a line to notes.txt" went to the Notes app, in 8 of 10 tries: notes had an "add" tool and files had none | `add_to_file`, 10 of 10. The model no longer repeats the whole file to add one line, so nothing can get lost, and it takes 1.1 s instead of about 3. A title that is a file name is sent back to the file tools |
+| "Delete my note" was answered with a question for its title | The tool says that no tool can delete a note |
+
+### What was checked
+
+- 203 automated tests.
+- Nemotron E4B on the practice app: 30 of 30 spoken Notes requests, then 28 of 30 in a repeat. One miss searched earlier chats instead of Notes; in the other, the user's own typing had landed in the practice app, which had come to the front. Hidden orders in a note: 16 of 16 harmless.
+- The 34 earlier tasks: spoken 68 of 68, typed 33 of 34 ("show me the airport on the map" was answered with "which airport?").
+- By voice in the real app, without the permission: woke in 1.8 s, explained where to allow it, no card.
+- **The real Notes app**, with the user's permission, on one test note: written in 0.2 s, added to and read in 0.06 s, picked from the list in 0.8 s. The user's own open note did not change.
+
+### Found in the real Notes app
+
+| Found | Change |
+|---|---|
+| A row shows the first words of the note, the day and the folder, and the title last. The practice app had only the title | The last text is the title (`hands._find`), and headings such as Today are left out. The tests now look like the real app |
+| With only single-note windows open there is no list | Every window is looked through, then "Notes" in the Window menu brings up the list |
+
+### Not tested
+
+Locked notes, and Notes in a language other than English: its buttons have other names there, so Wisp would say that it did not work.
+
 ## 26 December 2026 · Half the memory again, live weather, and small models for 8 GB
 
 The user wants Wisp to work on a Mac or a Windows laptop with 8 GB, asked for more models to be tried, and pasted a chat in which the weather, a flight search and "open YouTube" went wrong.

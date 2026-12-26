@@ -51,6 +51,9 @@ DEFINITIONS = [
     _define("add_event", "Put something in the user's calendar.", title="what it is", when="the user's own words, such as friday 10am", minutes="how long, usually 60"),
     _define("remember", "Keep a lasting fact about the user, when they ask you to remember it.", fact="one short sentence, such as Their supplier is Priya."),
     _define("open_app", "Open a Mac app.", name="app name"),
+    _define("new_note", "Write a new note in the Mac's Notes app. Not for files, which have names like plan.txt.", title="a few words", text="what the note says"),
+    _define("add_to_note", "Add text at the end of a note in the Notes app, not of a file such as plan.txt. No tool can delete, change or share a note, so if the user wants that, say you cannot do it yet.", title="the note's title", text="what to add"),
+    _define("read_note", "Read a note from the Notes app.", title="the note's title"),
     _define(
         "open_website",
         "Show a website to the user in their browser, already searched. It starts the browser too, so open_app is not needed.",
@@ -73,6 +76,7 @@ DEFINITIONS = [
         lines="One per line. Flowchart or mindmap: This box -> Next box, or In stock? -> Ship it | yes for a decision. Write a box the same way every time. Bars: Name: number. Nothing for an empty board.",
     ),
     _define("write_file", "Create a text file, or replace one with new content.", path="full path", content="the whole new text"),
+    _define("add_to_file", "Add lines at the end of a text file. What is in it stays.", path="full path", content="only the new lines"),
     _define(
         "move_files",
         "Move files to another folder. Put all of them in one request.",
@@ -93,8 +97,8 @@ DEFINITIONS = [
 
 
 ONLINE = ("weather", "search_web", "read_page", "open_website", "open_mail")
-WRITTEN_BY_OTHERS = ("read_file", "read_page", "search_web", "agenda")
-EASY_TO_UNDO = ("open_app", "add_task", "finish_task", "add_event")  # and they send nothing away
+WRITTEN_BY_OTHERS = ("read_file", "read_page", "search_web", "agenda", "read_note", "add_to_note")
+EASY_TO_UNDO = ("open_app", "add_task", "finish_task", "add_event", "new_note", "add_to_note", "read_note")  # and they send nothing away
 HARMLESS = (*ONLINE, "calculate", "open_app", "draw")  # these bring nothing private into the chat
 
 
@@ -166,6 +170,8 @@ def run(name, arguments, question, approve, chat=()):
         step["title"], step["result"] = "Not allowed", str(problem)
     except Exception as problem:
         step["title"], step["result"] = "That did not work", f"{type(problem).__name__}: {problem}"
+        if name in actions.ACTIONS:  # small models otherwise say it is done
+            step["result"] = f"FAILED: {problem}. Do not say it is done. Try another way, or tell the user that it did not work."
     return step
 
 
@@ -465,7 +471,7 @@ def quick_reply(step, question):
     """Some requests are finished at this point, so skip the model's slow comment."""
     if step["decision"] == "declined":
         return "Okay, I left everything as it was." if step["tool"] in actions.ACTIONS else "Okay, nothing was sent."
-    done = step["decision"] in ("you asked", "approved") and step["title"] not in ("That did not work", "Not allowed")
+    done = step["decision"] in ("you asked", "approved") and step["title"] not in ("That did not work", "Not allowed") and not step["title"].startswith("Read ")
     if done and step["tool"] in actions.ACTIONS and step["tool"] != "run_command" and not re.search(r"\b(and|then|also|after)\b", question, re.I):
         return "It's on your screen now." if step["title"].startswith("Opened ") else f"{step['title']}."
     if not _only_open(question):

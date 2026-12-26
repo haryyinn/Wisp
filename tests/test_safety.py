@@ -310,6 +310,18 @@ class Wishes(Actions):
         self.assertIn("already there", self.step["result"])
         self.assertTrue((self.allowed / "a.txt").exists())
 
+    def test_adding_to_a_file_keeps_what_is_in_it(self):
+        file = self.allowed / "a.txt"
+        file.write_text("old")
+        self.assertFalse(self.do("add_to_file", "add milk to a.txt", path="a.txt", content="milk"))
+        self.assertEqual((file.read_text(), self.step["title"]), ("old\nmilk\n", "Added it to a.txt"))
+        chat = [{"role": "user", "content": "x"}, {"role": "step", "content": json.dumps(self.step)}]
+        self.assertTrue(tools._would_lose_text(file, chat))  # it has still not seen the whole text, so it may not replace it
+        outside = self.home / "Private" / "b.txt"
+        outside.write_text("private")
+        self.do("add_to_file", "add milk to b.txt", path=str(outside), content="milk")
+        self.assertEqual((self.step["title"], outside.read_text()), ("Not allowed", "private"))
+
     def test_a_file_gets_a_new_name_in_its_own_folder(self):
         self.assertFalse(self.do("rename_file", "rename a.txt to plan", path=f"{self.allowed}/a.txt", new_name="plan"))
         self.assertTrue((self.allowed / "plan.txt").exists())
