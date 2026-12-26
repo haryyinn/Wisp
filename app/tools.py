@@ -44,6 +44,20 @@ DEFINITIONS = [
         words="the words to look for, or nothing for the latest chats",
     ),
     _define("open_app", "Open a Mac app.", name="app name"),
+    _define(
+        "open_website",
+        "Show a website to the user in their browser, already searched. It starts the browser too, so open_app is not needed.",
+        site="youtube, google, maps, wikipedia, github, or a full web address",
+        search="what to search for there, or nothing",
+        browser="chrome or safari if the user named one, or nothing",
+    ),
+    _define(
+        "open_mail",
+        "Show the user's mail in their browser, already searched for the mail they mean. You cannot read it.",
+        account="official or personal",
+        search="Gmail search such as from:priya invoice, or nothing for the inbox",
+        browser="chrome or safari if the user named one, or nothing",
+    ),
     _define("write_file", "Create a text file, or replace one with new content.", path="full path", content="the whole new text"),
     _define(
         "move_files",
@@ -62,9 +76,13 @@ DEFINITIONS = [
 ]
 
 
+ONLINE = ("search_web", "read_page", "open_website", "open_mail")
+HARMLESS = (*ONLINE, "calculate", "open_app")  # these bring nothing private into the chat
+
+
 def available():
     online = store.settings()["internet"] == "on"
-    return DEFINITIONS if online else [tool for tool in DEFINITIONS if tool["function"]["name"] not in ("search_web", "read_page")]
+    return DEFINITIONS if online else [tool for tool in DEFINITIONS if tool["function"]["name"] not in ONLINE]
 
 
 def run(name, arguments, question, approve, chat=()):
@@ -76,6 +94,8 @@ def run(name, arguments, question, approve, chat=()):
     step = {"tool": name, "arguments": arguments, "files": [], "decision": "not needed"}
     try:
         inputs = json.loads(arguments)
+        if name in ONLINE and store.settings()["internet"] != "on":
+            raise safety.NotAllowed("The internet is switched off in Settings.")
         if name == "calculate":
             step["title"], step["result"] = calculate(inputs["expression"])
         elif name == "find_files":
@@ -87,8 +107,6 @@ def run(name, arguments, question, approve, chat=()):
         elif name == "search_chats":
             step["title"], step["result"] = search_chats(inputs.get("words", ""), question)
         elif name in ("search_web", "read_page"):
-            if store.settings()["internet"] != "on":
-                raise safety.NotAllowed("The internet is switched off in Settings.")
             sent = inputs["words" if name == "search_web" else "address"]
             sent = " ".join(sent) if isinstance(sent, list) else sent  # the model sometimes sends a list
             if card := _internet_card(name, sent, chat):
@@ -99,6 +117,8 @@ def run(name, arguments, question, approve, chat=()):
                 step["title"], step["result"], step["files"] = search_web(sent)
             else:
                 step["title"], step["result"] = read_page(sent)
+        elif name == "open_app" and re.search("chrome|safari", inputs["name"], re.I) and re.search(r"search|look|find|mail|website|youtube|google (?!chrome)|\.\w", question, re.I):
+            step["title"] = step["result"] = "Skipped: use open_website or open_mail, which start the browser too."
         elif name in actions.ACTIONS:
             step["decision"] = "refused"
             card, do = actions.ACTIONS[name](**inputs)
@@ -247,7 +267,7 @@ def _internet_card(name, sent, chat):
     typed = " ".join(message["content"] for message in chat if message["role"] == "user")
     steps = [json.loads(message["content"]) for message in chat if message["role"] == "step"]
     if name == "search_web":
-        private = [step for step in steps if step["tool"] not in ("search_web", "read_page", "calculate") and step["result"] != NOTHING_SAID]
+        private = [step for step in steps if step["tool"] not in HARMLESS and step["result"] != NOTHING_SAID]
         if not private or set(_telling_words(sent)) <= set(_telling_words(typed)):
             return None
         return actions.card("Search the web for this?", sent, "These words go to You.com. I have looked at your files or other chats, so check that nothing private is in them.", "Search")

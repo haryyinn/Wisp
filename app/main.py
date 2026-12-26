@@ -242,6 +242,14 @@ class Api:
         store.save_setting("internet", "on" if on is True else "off")
         self._send_to_page("settings")
 
+    def change_browsing(self, choices):
+        """Which browser and mail accounts to open."""
+        for name, allowed in {"browser": ("", *actions.BROWSERS), "official_mail_in": ("gmail", "outlook"), "personal_mail_in": ("gmail", "outlook")}.items():
+            if choices.get(name) in allowed:
+                store.save_setting(name, choices[name])
+        for name in ("official_mail", "personal_mail"):
+            store.save_setting(name, "".join(str(choices.get(name, "")).split())[:100])
+
     def change_voice(self, name, value):
         if name == "speaker" and (value == "own" or value in VOICES):
             store.save_setting(name, value)

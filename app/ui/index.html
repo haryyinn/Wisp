@@ -112,6 +112,14 @@
     <div class="row"><label><input type="checkbox" id="internet"> Let me look things up online</label></div>
     <p>Search words go to You.com, and websites see a visit from your Mac. If I have looked at your files or other chats, I show you the search words first, unless you typed them yourself.</p>
 
+    <h3>Websites and mail</h3>
+    <form id="browsing">
+      <label>Open them in <select name="browser"><option value="">My usual browser</option><option value="chrome">Chrome</option><option value="safari">Safari</option></select></label>
+      <label>Official mail <input name="official_mail" type="email" maxlength="100" autocomplete="off" placeholder="The address, so the right account opens"><select name="official_mail_in" aria-label="Official mail is in"><option value="gmail">Gmail</option><option value="outlook">Outlook</option></select></label>
+      <label>Personal mail <input name="personal_mail" type="email" maxlength="100" autocomplete="off" placeholder="The address"><select name="personal_mail_in" aria-label="Personal mail is in"><option value="gmail">Gmail</option><option value="outlook">Outlook</option></select></label>
+    </form>
+    <p>Mail opens in your browser, where you are already signed in. I never see your password or read your mail. With Gmail I can also search for the mail you mean.</p>
+
     <h3>Voice</h3>
     <div class="row"><label><input type="checkbox" id="voice"> Let me talk to Wisp</label></div>
     <div class="row"><label><input type="checkbox" id="speak"> Answer aloud when I ask aloud</label></div>

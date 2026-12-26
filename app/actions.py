@@ -6,19 +6,31 @@ will happen, and a function that does it. The function runs only if the user app
 
 import difflib
 import os
+import re
 import shutil
 import signal
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
+from urllib.parse import quote_plus, urlsplit
 
 import safety
+import store
 
 COMMAND_SECONDS = 60
 COMMAND_OUTPUT = 4_000
 WRITABLE_TYPES = {".txt", ".md", ".csv", ".tsv", ".json", ".html", ".py"}
 APP_FOLDERS = [Path("/Applications"), Path("/System/Applications"), Path("/System/Applications/Utilities"), safety.HOME / "Applications"]
+
+BROWSERS = {"chrome": "Google Chrome", "safari": "Safari"}
+SITES = {  # where each one shows its search results
+    "youtube": "https://www.youtube.com/results?search_query=",
+    "google": "https://www.google.com/search?q=",
+    "maps": "https://www.google.com/maps/search/?api=1&query=",
+    "wikipedia": "https://en.wikipedia.org/w/index.php?search=",
+    "github": "https://github.com/search?q=",
+}
 
 running = None  # the command in progress, so Stop can end it
 
@@ -43,6 +55,49 @@ def open_app(name):
         return f"Opened {app.stem}", f"{app.stem} is open."
 
     return card(f"Open {app.stem}?", str(app), "Starts the app. Nothing else changes.", "Open"), do
+
+
+def open_website(site, search="", browser=""):
+    name = re.sub(r"^(https?://)?(www\.)?|\.com/?$", "", site.strip().lower()).replace("google maps", "maps")
+    if name in SITES:
+        address = SITES[name] + quote_plus(search) if search else f"https://{urlsplit(SITES[name]).hostname}/"
+    elif "." in site and " " not in site.strip():
+        address = site.strip() if "://" in site else f"https://{site.strip()}"
+        if search:
+            address = SITES["google"] + quote_plus(f"site:{urlsplit(address).hostname} {search}")
+    else:  # a guessed address could belong to anyone, so look the name up instead
+        address = SITES["google"] + quote_plus(f"{site} {search}".strip())
+    return _in_browser(address, browser, "Check the address. Nothing else is sent.", f"{name} is on the user's screen" + (f", with the results for {search}." if search else "."))
+
+
+def open_mail(account="", search="", browser=""):
+    """Shows the mail in the user's own browser, where they are signed in. Wisp itself never sees it."""
+    kind = "personal" if "personal" in account.lower() else "official"
+    chosen, asked = store.settings(), kind
+    if not chosen[f"{kind}_mail"]:  # only one of the two may be filled in
+        kind = next((other for other in ("official", "personal") if chosen[f"{other}_mail"]), kind)
+    address = chosen[f"{kind}_mail"]
+    if chosen[f"{kind}_mail_in"] == "outlook":
+        shown = f" Outlook cannot be searched for them, so tell the user to type this into its search box: {search}" if search else ""
+        return _in_browser("https://outlook.office.com/mail/", browser, f"Your {kind} mail. I cannot read it.", f"The inbox is on the user's screen.{shown}")
+    page = f"https://mail.google.com/mail/u/?authuser={quote_plus(address)}" if address else "https://mail.google.com/mail/u/0/"
+    whose = f"Your {kind} mail. I cannot read it."
+    if kind != asked or not address:
+        whose = f"Settings has no address for your {asked} mail, so this is {f'your {kind} mail' if address else 'the first Gmail account you are signed in to'}."
+    return _in_browser(page + (f"#search/{quote_plus(search)}" if search else ""), browser, whose, "The mail is on the user's screen" + (f", searched for {search}. You cannot see the results." if search else "."))
+
+
+def _in_browser(address, browser, note, result):
+    parts = urlsplit(address)
+    if parts.scheme not in ("http", "https") or not re.fullmatch(r"[\w-]+(\.[\w-]+)+(:\d+)?", parts.netloc):
+        raise safety.NotAllowed("Only ordinary web addresses can be opened.")
+    wanted = next((app for name, app in BROWSERS.items() if name in browser.lower()), BROWSERS.get(store.settings()["browser"]))
+
+    def do():
+        subprocess.run(["open", *(["-a", wanted] if wanted else []), address], check=True, capture_output=True, timeout=20)
+        return f"Opened {parts.hostname}", result
+
+    return card(f"Open this in {wanted or 'your browser'}?", address, note, "Open"), do
 
 
 def write_file(path, content):
@@ -199,4 +254,4 @@ def _count(paths):
     return paths[0].name if len(paths) == 1 else f"{len(paths)} items"
 
 
-ACTIONS = {action.__name__: action for action in (open_app, write_file, move_files, trash_files, run_command)}
+ACTIONS = {action.__name__: action for action in (open_app, open_website, open_mail, write_file, move_files, trash_files, run_command)}

@@ -371,7 +371,7 @@ async function showSettings() {
   find("internet").checked = internet === "on";
   document.querySelector(`[name=theme][value=${theme}]`).checked = true;
   find("tones").replaceChildren(find("tones").firstElementChild, ...Object.entries(tones).map(([id, label]) => choice("tone", id, label, id === tone)));
-  for (const name of ["call_me", "my_name", "extra"]) find("manner").elements[name].value = chosen[name];
+  for (const field of [...find("manner").elements, ...find("browsing").elements]) if (field.name in chosen) field.value = chosen[field.name];
   await showCompanion();
 }
 
@@ -416,6 +416,7 @@ find("settings").onclose = async () => { // closing without choosing keeps the o
   const picked = document.querySelector("[name=creature]:checked");
   if (picked) await api.change_companion("creature", picked.value);
   api.change_manner(Object.fromEntries(new FormData(find("manner"))));
+  api.change_browsing(Object.fromEntries(new FormData(find("browsing"))));
 };
 document.querySelectorAll("[name=theme]").forEach((input) => { input.onchange = () => api.change_theme(input.value); });
 find("internet").onchange = (event) => api.change_internet(event.target.checked);
@@ -424,7 +425,7 @@ find("companion-shown").onchange = (event) => api.change_companion("shown", even
 find("companion-on-top").onchange = (event) => api.change_companion("on_top", event.target.checked);
 find("companion-height").oninput = (event) => api.change_companion("height", Number(event.target.value), false); // saved on release
 find("companion-height").onchange = (event) => api.change_companion("height", Number(event.target.value));
-find("manner").onsubmit = (event) => { event.preventDefault(); find("settings").close(); };
+find("manner").onsubmit = find("browsing").onsubmit = (event) => { event.preventDefault(); find("settings").close(); };
 find("close-settings").onclick = () => find("settings").close();
 
 // ---------- Activity ----------
