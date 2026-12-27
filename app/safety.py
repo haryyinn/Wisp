@@ -5,8 +5,9 @@ import re
 import unicodedata
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ROOT / "config.json"
+from places import KEPT, ROOT
+
+CONFIG = KEPT / "config.json"
 HOME = Path.home().resolve()
 
 # Cloud drives live inside ~/Library, which is otherwise off limits.

@@ -247,8 +247,8 @@ class Talking(unittest.TestCase):
         self.assertEqual(saved, [{"role": "user", "content": "What is the plan?"}])
 
     def test_the_voice_files_know_nothing_about_approvals_or_tools(self):
-        for module, allowed in ((voice, {"json", "os", "re", "subprocess", "sys", "threading", "pathlib", "objc"}),
-                                (speech, {"array", "contextlib", "io", "json", "os", "queue", "re", "shutil", "subprocess", "sys", "threading", "time", "wave", "pathlib", "sounddevice", "sherpa_onnx"})):  # fmt: skip
+        for module, allowed in ((voice, {"json", "os", "re", "subprocess", "sys", "threading", "pathlib", "objc", "places"}),
+                                (speech, {"array", "contextlib", "io", "json", "os", "queue", "re", "subprocess", "sys", "threading", "time", "wave", "sounddevice", "sherpa_onnx", "places"})):  # fmt: skip
             code = Path(module.__file__).read_text()
             self.assertEqual(set(re.findall(r"^\s*(?:import|from) (\w+)", code, re.M)), allowed)
             self.assertIsNone(re.search(r"[._]decide|_approve|tools\.|actions\.", code))

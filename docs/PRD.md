@@ -1,6 +1,6 @@
 # Wisp: Product Requirements Document
 
-Version 2.9 · 27 December 2026 · Status: milestones 3, 4 and 5 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
+Version 3.0 · 27 December 2026 · Status: milestones 3, 4 and 5 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
 
 It was called Thalapathy until 26 December 2026.
 
@@ -242,7 +242,8 @@ Wisp can start when you log in (off until you switch it on in Settings) and keep
 - The record is one line for each task: what was asked, the tools with their results, the answer, the outcome, the reason, the seconds, and the time spent waiting for a click. The tester's own yes or no counts more than Wisp's view. A task that never ended shows that Wisp crashed.
 - Nothing is uploaded. The tester saves a file that only the key of whoever runs the test can open, and sends it.
 - `read_records.py` turns the files into a summary, two tables and training examples. A feedback form comes later.
-- Not built yet: an installer, so that a tester needs no Terminal. The app still runs from the project folder.
+- `make_installer.py` makes a disk image with everything except the language model: a sealed app that needs no Terminal, Python or Homebrew. The model is fetched on the first start, after a click, and used only if it is exactly the right file. Until then Wisp does what needs no model.
+- It needs macOS 26, because Homebrew's engines are built for it. Without Apple's paid certificate, testers have to allow the app once in System Settings.
 
 ### Built-in tools
 
@@ -323,7 +324,7 @@ The main risk is the model running something harmful, by mistake or because a fi
 **Tested today:** the macOS sandbox tool (`sandbox-exec`) blocked internet access and blocked writing outside a chosen folder on this Mac.
 
 **Known limits**
-- No app is impossible to break into. A program that already runs under your Mac account can change Wisp's files or read its data, because the app still runs from a normal folder. Sealing everything inside a signed app is part of making the installer.
+- No app is impossible to break into. A program that already runs under your Mac account can change Wisp's files or read its data, because your own copy runs from a normal folder. In the testers' app the code is sealed: macOS stops a changed program, and it takes no code from outside. Their data is still readable for programs under their account, and without Apple's certificate nobody can prove that a copy is the original.
 - Hiding addresses, numbers and passwords in what testers say works by pattern, so it can miss some. The consent screen says so. The consent text was not checked by a lawyer.
 - macOS will ask once for permission to control each of Mail, Calendar and Reminders. You can refuse any of them, and only that feature is lost.
 - Apple marks `sandbox-exec` as deprecated, so a future macOS could remove it. If it is missing, `run_command` switches off and does not run unprotected.
@@ -460,12 +461,15 @@ wisp/
 │   ├── routines.py    routines, the morning briefing, opening at login
 │   ├── record.py      for testers: consent, record and locked file
 │   ├── signin.py      for testers: sign in with Google
+│   ├── places.py      where things are, in the project or in the sealed app
+│   ├── fetch.py       downloads the model the first time
 │   ├── store.py       reads and writes the database
 │   ├── companion.py   the creature's window, mouse, position and size
 │   ├── berry.py       the berry in the menu bar and its flight
 │   ├── travel.py      the short-lived window for the creature's journey to a berry
 │   └── ui/            index.html, style.css, app.js, format.js (text and maths)
 │       └── companion/ style.css (all movement), characters/ (one drawing per stage)
+├── make_installer.py  makes the disk image for testers
 ├── read_records.py    opens what testers send and makes the tables
 ├── testing/, records/ the lock for testers, and what they sent back
 ├── tests/             checks for the safety rules and tools
@@ -516,7 +520,7 @@ Each one ends with something you can try. The next starts after you approve it.
 | V ✓ | Voice | A spoken question is answered aloud with Wi-Fi off, can be interrupted, and "yes" never approves a card |
 | 4 ✓ | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
 | 5 ✓ | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items. (Starting at login is built but not tried: that would have changed a setting of the user's Mac) |
-| T | Testing with other people | Consent, record, locked file and reader are done. Left: an installer that works on a Mac without developer tools, and one real tester's file opened on this Mac |
+| T | Testing with other people | Consent, record, locked file and reader are done. So is the installer. Left: opening it on someone else's Mac, and one real tester's file opened on this Mac |
 | 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing |
 | 7 | Claude and ChatGPT import | A question about an old chat is answered with the right chat named; importing twice adds no duplicates |
 | 8 | Polish | Settings and error states (the app itself is done: `make_app.py`) |

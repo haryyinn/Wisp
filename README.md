@@ -109,7 +109,22 @@ uv run python read_records.py setup
    - Put that file into the folder `testing` and name it `google.json`.
    - Wisp asks Google only for name and address, so [Google's rules](https://support.google.com/cloud/answer/15549945) need no list of testers and show no warning.
 
-Never send someone this whole folder: `data/` holds your own chats and the key. There is no installer for testers yet.
+Never send someone this whole folder: `data/` holds your own chats and the key. Make the installer instead.
+
+### Make the installer
+
+```bash
+uv run python make_installer.py
+```
+
+After about a minute you have `dist/Wisp Beta.dmg` (340 MB). Do the steps above first, because your name and Google sign-in are packed into it. Send only this file, straight to each tester.
+
+- **They need** an Apple chip, macOS 26 or newer and 10 GB of free space. They need no Terminal, Python or Homebrew.
+- **The first time, macOS refuses to open it**, because it is not registered with Apple. `How to open Wisp.txt` in the disk image says what to do: System Settings, Privacy & Security, **Open Anyway**. Only Apple's paid [Developer Program](https://developer.apple.com/programs/) makes that step go away.
+- **Then Wisp asks to download its language model** (6.2 GB). It goes on after a break, and a file that is not exactly the right one is thrown away.
+- **What is in it:** Wisp, Python, the engines and the voices. Your chats, settings and key are not, and the builder stops if it finds your key or your folder's name in it.
+- **It is a separate app** called Wisp Beta. It keeps its things in `~/Library/Application Support/Wisp`, so you can try it beside your own Wisp.
+- **Licences** are in the app under `Contents/Resources/licences`. One part of the voice, eSpeak NG, has the GPL 3, which has rules for passing it on. Read them before you offer the app to everyone.
 
 ### When files come back
 
@@ -146,10 +161,13 @@ In `records/results` you then find `summary.md` (how much worked and how fast), 
 | `app/voice.py` | Starts and stops that process, and turns answers into sentences to say |
 | `app/record.py` | For testers: the consent, the record of tasks and problems, and the locked file |
 | `app/signin.py` | For testers: sign in with Google, in the browser |
+| `app/places.py` | Where things are: in this folder, or in the user's Library for the app that testers get |
+| `app/fetch.py` | Downloads the model the first time, and checks it |
 | `app/store.py` | Saves chats, the activity log and your settings |
 | `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, `format.js` for text and maths, and `board.html` with `board.js` for the whiteboard |
 | `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings (`characters/`) and the berry (`berry.svg`) |
 | `make_app.py` | Makes the app in Applications |
+| `make_installer.py` | Makes the disk image for testers, in `dist/` |
 | `read_records.py` | For whoever runs a test: opens what testers send and makes the tables |
 | `testing/`, `records/` | The lock and Google's file for testers, and what they sent back. Git ignores both |
 | `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines, testing and companion |

@@ -7,6 +7,7 @@ let api;
 let openChat = null;   // id of the chat on screen, or null for a new one
 let live = null;       // the answer being written, shown in both windows: { chat, text, stage, element, writing, card }
 let modelStatus = "asleep";
+let fetching = ""; // how far the model is, while it is on its way to this Mac
 const small = location.hash === "#small"; // this page is also the speech bubble beside the creature
 document.body.classList.toggle("small", small);
 
@@ -218,7 +219,12 @@ function receive(event) {
   } else if (event.kind === "done") {
     finish(event);
   } else if (event.kind === "choose") { // the first time the app runs
-    if (!small) api.companion().then((ready) => { if (ready) find("settings-button").click(); });
+    firstSteps();
+  } else if (event.kind === "fetch") {
+    fetching = event.text;
+    if (event.problem) notify(event.problem);
+    find("model-button").hidden = !event.problem;
+    drawStatus();
   } else if (event.kind === "settings") {
     personalise();
   } else if (event.kind === "offer") {
@@ -289,7 +295,7 @@ function finish({ chat_id, error, task }) {
 }
 
 function drawStatus() {
-  find("status").textContent = live && (live.card || modelStatus === "ready") ? live.stage : STATUS[modelStatus];
+  find("status").textContent = fetching || (live && (live.card || modelStatus === "ready") ? live.stage : STATUS[modelStatus]);
   if (talks()) find("listening-text").textContent = talking || (speaking ? "Talking" : live?.card ? "Click to answer" : live ? (modelStatus === "ready" ? "Thinking" : "Waking up") : "");
   find("send").textContent = live ? "Stop" : "Send";
   find("send").classList.toggle("stop", Boolean(live));
@@ -508,7 +514,7 @@ find("settings").onclose = async () => { // closing without choosing keeps the o
   api.change_manner(Object.fromEntries(new FormData(find("manner"))));
   await api.change_browsing(Object.fromEntries(new FormData(find("browsing"))));
   await personalise();
-  offerTesting();
+  firstSteps();
 };
 document.querySelectorAll("[name=theme]").forEach((input) => { input.onchange = () => api.change_theme(input.value); });
 find("internet").onchange = (event) => api.change_internet(event.target.checked);
@@ -523,16 +529,39 @@ find("companion-height").onchange = (event) => api.change_companion("height", Nu
 find("manner").onsubmit = find("browsing").onsubmit = (event) => { event.preventDefault(); find("settings").close(); };
 find("close-settings").onclick = () => find("settings").close();
 
+// ---------- The first time ----------
+
+// Getting the model, then choosing a character, then taking part in the test. One screen at a time.
+async function firstSteps() {
+  if (small) return;
+  const [model, { creature }, { available, undecided }, ready] = await Promise.all([api.model_state(), api.settings(), api.testing(), api.companion()]);
+  find("testing-button").hidden = !available;
+  find("model-button").hidden = !model.needed || Boolean(fetching) || model.begun;
+  if (model.needed && model.begun) api.get_model(); // the user said yes before Wisp was closed
+  if (document.querySelector("dialog[open]")) return;
+  if (model.needed && !model.begun && !askedForModel) showModel(model);
+  else if (!creature) { if (ready) find("settings-button").click(); }
+  else if (available && undecided && !testing) showTesting();
+}
+
+let askedForModel = false;
+
+function showModel({ size, free, fits }) {
+  askedForModel = true;
+  find("model-size").textContent = size;
+  find("model-room").textContent = fits ? `This Mac has ${free} GB free.` : `This Mac has only ${free} GB free, which is not enough. Free some space first.`;
+  find("model-get").disabled = !fits;
+  find("model").showModal();
+}
+
+find("model-button").onclick = async () => showModel(await api.model_state());
+find("model-later").onclick = () => find("model").close();
+find("model-get").onclick = async () => { await api.get_model(); find("model").close(); };
+find("model").onclose = firstSteps;
+
 // ---------- Taking part in the test ----------
 
-let testing; // what Python knows about it, once the screen was open
-
-// Asked once, after the character is chosen. Nothing is ticked beforehand, and only a click counts.
-async function offerTesting() {
-  const [{ creature }, { available, undecided }] = await Promise.all([api.settings(), api.testing()]);
-  find("testing-button").hidden = !available;
-  if (available && undecided && creature && !testing) showTesting();
-}
+let testing; // what Python knows about it, once the screen was open. Nothing is ticked beforehand, and only a click counts.
 
 async function showTesting() {
   if (!small && !find("testing").open) find("testing").showModal();
@@ -697,7 +726,7 @@ window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
   modelStatus = await api.status();
   drawStatus();
-  personalise().then(() => { if (!small) offerTesting(); });
+  personalise().then(firstSteps);
   showFolders();
   showChat(null);
   if (small) [find("welcome"), find("messages"), find("composer")].forEach((part) => new ResizeObserver(fitBubble).observe(part));

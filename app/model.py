@@ -7,16 +7,16 @@ import json
 import os
 import re
 import secrets
-import shutil
 import socket
 import subprocess
 import threading
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-MODEL_FILE = ROOT / "models" / "Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf"
-DATA = ROOT / "data"
+from places import KEPT, program
+from places import MODEL as MODEL_FILE
+
+DATA = KEPT / "data"
 LOG_FILE = DATA / "model.log"
 PID_FILE = DATA / "model.pid"
 
@@ -115,7 +115,7 @@ class Model:
         if running and self.known == messages[0]:
             return
         self.on_status("starting")
-        server = shutil.which("llama-server") or "/opt/homebrew/bin/llama-server"
+        server = program("llama-server")
         if not running:
             self._load(server)
         try:
@@ -129,7 +129,7 @@ class Model:
         if not Path(server).exists():
             raise ModelError("llama-server is missing. Install it with: brew install llama.cpp")
         if not MODEL_FILE.exists():
-            raise ModelError(f"The model file is missing: {MODEL_FILE}")
+            raise ModelError("The language model is not on this Mac yet, so I can only do simple things, such as opening apps. The bottom left of my window shows how far it is, or has a button to get it.")
 
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
@@ -247,7 +247,7 @@ class Model:
             connection.close()
 
     def _explain(self, error):
-        if "Insufficient Memory" in LOG_FILE.read_text(errors="replace"):
+        if MODEL_FILE.exists() and "Insufficient Memory" in LOG_FILE.read_text(errors="replace"):
             return "Your Mac ran out of memory for the model. Close some apps or browser tabs, then send your message again."
         return str(error) if isinstance(error, ModelError) else "The model stopped unexpectedly. Send your message again."
 

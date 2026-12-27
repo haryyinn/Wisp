@@ -10,18 +10,18 @@ import json
 import os
 import queue
 import re
-import shutil
 import subprocess
 import sys
 import threading
 import time
 import wave
-from pathlib import Path
 
 import sounddevice
 
-MODELS = Path(__file__).resolve().parent.parent / "models" / "voice"
-WHISPER = shutil.which("whisper-cli") or "/opt/homebrew/bin/whisper-cli"
+from places import VOICES as MODELS
+from places import program
+
+WHISPER = program("whisper-cli")
 RATE = 16000  # samples a second, as Whisper and Silero expect
 BLOCK = 512  # samples Silero looks at together, 0.03 s
 AROUND = int(0.4 * RATE)  # kept before the first and after the last word

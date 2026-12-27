@@ -20,6 +20,7 @@ from PyObjCTools import AppHelper
 import actions
 import agent
 import apps
+import fetch
 import plans
 import record
 import routines
@@ -59,6 +60,7 @@ class Api:
         self._talking, self._talk_chat, self._talked = False, None, 0  # a conversation that began with "Hey Wisp"
         self._hearing, self._leave = False, None  # whether the microphone follows the user, and what ends Wisp after its last words
         self._offer, self._offered = None, []  # the briefing's list of unused apps that is on screen
+        self._fetching = threading.Lock()  # held while the model is on its way
         self._person, self._signing_in = None, threading.Event()  # who Google says this tester is; the event ends the wait for them
 
     def status(self):
@@ -446,6 +448,28 @@ class Api:
 
     def activity(self):
         return store.activity()
+
+    # ---------- Getting the model, the first time ----------
+
+    def model_state(self):
+        return fetch.state()
+
+    def get_model(self):
+        """The user pressed the button, now or before Wisp was last closed."""
+        if fetch.state()["needed"] and self._fetching.acquire(blocking=False):
+            threading.Thread(target=self._fetch, daemon=True).start()
+
+    def _fetch(self):
+        try:
+            problem = fetch.fetch(lambda words: self._send_to_page("fetch", text=words, problem=""))
+        except Exception as mistake:  # such as a folder that cannot be written to
+            problem = f"The model could not be saved: {mistake}"
+        self._fetching.release()
+        self._send_to_page("fetch", text="", problem=problem or "")
+        if problem:
+            record.problem("getting the model", problem)
+        else:
+            self.wake(None)
 
     # ---------- Taking part in the test ----------
 

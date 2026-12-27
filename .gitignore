@@ -10,6 +10,7 @@ records/
 models/
 
 .venv/
+dist/
 __pycache__/
 .DS_Store
 Wisp.app/

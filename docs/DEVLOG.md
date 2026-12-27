@@ -2,6 +2,27 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 27 December 2026 · An installer for testers
+
+`uv run python make_installer.py` makes `dist/Wisp Beta.dmg` (about 340 MB). The app in it needs no Terminal, Python or Homebrew.
+
+- `make_installer.py`: copies only files that git knows, Python, the packages, the engines with their libraries, and the voices. Then it seals the app, looks for anything private or left outside, and starts each program once.
+- `places.py`: the one file that knows where things are. In the project everything stays in the folder as before. In the sealed app, chats, settings and the model go to `~/Library/Application Support/Wisp`, because a sealed app must not change.
+- `fetch.py`: gets the model (6.2 GB) from its maker's page after a click. It goes on after a break or after Wisp was closed, and compares the SHA-256 before use. The page's address names one fixed version of the file.
+- First start, one screen at a time: the model, the character, taking part in the test. Until the model is there, Wisp does what needs no model and says so.
+- It is called Wisp Beta with its own identifier, so it does not mix with the maker's own Wisp.
+
+| Found while testing the sealed app | Change |
+|---|---|
+| Homebrew's Python adds Homebrew's packages at every start, also from inside another app | The launcher names the three folders that code may come from, and nothing is added |
+| The engine knows Homebrew's folder by heart. On a Mac with Homebrew it loaded parts from there beside its own and crashed at the first question | That folder is replaced in every packed program by one that macOS keeps empty. The builder stops if one is left |
+| A question before the model had arrived ended with "Something went wrong inside Wisp" | It says that the model is not there yet, and where to get it |
+| The screens for the model and for the character could open on top of each other | Looking and opening are now one step |
+
+Checked: 303 automatic tests. The sealed app in an empty practice home, with the real model sent from this Mac by a stand-in page that broke off once and was busy once: file whole, first answer after 1.1 s, sum, reminder and opening apps right, no file used from outside the app. The voices and Whisper inside Wisp's own sandbox: 0.3 s for a sentence. The real page answers with the right size. A changed program is killed by macOS, a changed file breaks the seal, and a library or Python file pushed in from outside is ignored (a plain program took the same library). The locked file of a practice tester opens with the real key.
+
+Not checked: another Mac, a real download through a browser with macOS's warning and "Open Anyway", the whole 6.2 GB over the internet, macOS older than 26 (it cannot run there), and the microphone and calendar questions in the sealed app, because only a person can answer those.
+
 ## 27 December 2026 · Getting ready for testers, and "what's on today" fixed
 
 The user reported a crash, and asked for a way to test Wisp with other Mac users: sign in with Gmail, a consent form, a record of every task with its result, time and problems, an easy way to send it, and protection against break-ins.

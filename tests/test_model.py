@@ -124,6 +124,10 @@ class SavedInstructions(unittest.TestCase):
         broken = [model.ModelError("It stopped.")]
         self.assertIn("ran out of memory", self.answers(broken, broken)[1])
 
+    def test_a_question_before_the_model_is_here_gets_a_plain_answer(self):
+        with patch.object(model, "MODEL_FILE", Path("/nowhere/model.gguf")), patch.object(model, "LOG_FILE", Path("/nowhere/model.log")):
+            self.assertIn("not on this Mac yet", self.model._explain(model.ModelError("The language model is not on this Mac yet")))
+
     def test_stopping_is_not_a_problem(self):
         self.model.cancelled.set()
         self.assertEqual(self.answers([ConnectionResetError()]), ([], "", 1, 0))

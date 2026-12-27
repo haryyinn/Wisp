@@ -12,15 +12,18 @@ from pathlib import Path
 
 import objc
 
-ENGINE = [sys.executable, "-u", str(Path(__file__).resolve().parent / "speech.py")]
-CACHE = Path(os.confstr(65538)).resolve()  # where macOS keeps prepared graphics code; Whisper is 5 s slower without it
+from places import ROOT, SEALED
+from places import VOICES as FILES
+
+ENGINE = [sys.executable, "speech"] if SEALED else [sys.executable, "-u", str(ROOT / "app" / "speech.py")]
+CACHE = Path(os.confstr(65538)).resolve()  # where macOS keeps prepared graphics code; Whisper is 5 to 10 s slower without it
+OURS = CACHE / (objc.lookUpClass("NSBundle").mainBundle().bundleIdentifier() or "none")  # and where for programs inside a sealed app
 SANDBOX = f"""(version 1)
 (allow default)
 (deny network*)
 (deny file-write*)
-(allow file-write* (literal "/dev/null") (subpath "{CACHE}/com.apple.metal"))"""
+(allow file-write* (literal "/dev/null") (subpath "{CACHE}/com.apple.metal") (literal "{OURS}") (subpath "{OURS}/com.apple.metal"))"""
 ASK = "Allow the microphone for Wisp in System Settings, Privacy & Security, Microphone. Then try again."
-FILES = Path(__file__).resolve().parent.parent / "models" / "voice"
 MISSING = "The voice files are not on this Mac yet. README.md says how to get them."
 
 VOICES = {"Heart": 3, "Bella": 2, "Emma": 21, "Puck": 18, "Michael": 16, "George": 26}  # Kokoro's numbers for them

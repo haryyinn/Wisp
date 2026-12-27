@@ -17,6 +17,7 @@
     <button id="activity-button">Activity</button>
     <button id="folders-button">Folders</button>
     <button id="settings-button" title="Settings (⌘,)">Settings</button>
+    <button id="model-button" hidden>Get the model</button>
     <p id="status" role="status"></p>
   </aside>
 
@@ -81,6 +82,14 @@
     <p>Everything Wisp did, was refused, or was told not to do. Newest first.</p>
     <div id="activity-list"></div>
     <div><span></span><button id="close-activity">Done</button></div>
+  </dialog>
+
+  <dialog id="model">
+    <h2>One download, then it all runs here</h2>
+    <p>Wisp thinks with a language model on your own Mac, so what you ask stays here. The file is <span id="model-size"></span> GB. It comes from its maker NVIDIA, on Hugging Face, and Wisp checks it before use.</p>
+    <p>Carry on with your Mac meanwhile. If you close Wisp or lose the internet, it goes on later from where it was.</p>
+    <p id="model-room"></p>
+    <div><button id="model-later">Not now</button><button id="model-get">Download</button></div>
   </dialog>
 
   <dialog id="testing">

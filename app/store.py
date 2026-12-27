@@ -3,9 +3,10 @@
 import json
 import sqlite3
 from contextlib import closing
-from pathlib import Path
 
-DATABASE = Path(__file__).resolve().parent.parent / "data" / "wisp.db"
+from places import KEPT
+
+DATABASE = KEPT / "data" / "wisp.db"
 
 TABLES = """
 CREATE TABLE IF NOT EXISTS chats (
@@ -64,7 +65,7 @@ def _run(sql, values=()):
 
 
 def setup():
-    DATABASE.parent.mkdir(mode=0o700, exist_ok=True)
+    DATABASE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     DATABASE.parent.chmod(0o700)  # only this Mac user can read the chats
     with closing(sqlite3.connect(DATABASE)) as db, db:
         db.executescript(TABLES)
