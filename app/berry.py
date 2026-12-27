@@ -17,10 +17,9 @@ FLIGHT = 0.9  # seconds from the hand to rest
 
 
 def landing(point, speed, area, size):
-    """Where a berry let go at this point, with this speed, comes to rest. Always fully on the screen."""
-    (left, bottom), (width, height) = area
-    x, y = (at + moving * GLIDE for at, moving in zip(point, speed))
-    return min(max(x, left + size / 2), left + width - size / 2), min(max(y, bottom + size / 2), bottom + height - size / 2)
+    """Where a berry let go at this point, with this speed, comes to rest: on the ground, where the creature can reach it."""
+    (left, bottom), (width, _) = area
+    return min(max(point[0] + speed[0] * GLIDE, left + size / 2), left + width - size / 2), bottom + size / 2
 
 
 def flight(start, end, moment):

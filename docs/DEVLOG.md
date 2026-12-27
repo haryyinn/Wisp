@@ -2,6 +2,39 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 27 December 2026 · The creature falls and lands, and testers sign in first
+
+Boards: [one](landing-board.webp), [two](landing-board-2.webp).
+
+![Every creature landing after a small, a middle and a long fall](companion-landings.png)
+
+- `fall.py` (new) holds only the physics, for every creature and all five stages: distance, acceleration, landing speed, and from these the squash, bounce, recovery and the size of what flies up. No Mac window in it, so all of it can be tested with plain sums.
+- `companion.py`: the window falls, then the page plays the landing with those numbers. The creature always stands on the ground, also after a new size, another screen or another Dock. Its window has empty space around it now, for the leaves, flames and water. Clicks there still go through.
+- `ui/companion/style.css`: falling, bracing, impact, rebound and settling. Ears, tail and lantern lag behind. The drawings were not changed.
+- `characters/*/landing.svg` (new): what flies up, one file for each family.
+- `berry.py`: a berry now comes to rest on the ground, because the creature stays there.
+- `record.py`, `main.py`, the page: a copy made for a test does nothing until its user signs in and agrees. Python refuses it, not only the screen: no question, microphone, "Hey Wisp", model, routine or creature. "No thanks" became "Close Wisp", and "Stop and delete" closes Wisp too, because it may not run without a yes.
+- The terms now also say what Wisp may do on the Mac, and that Claude may be used to read the files that testers send.
+
+| Where the request and the project did not fit | What was done |
+|---|---|
+| All 15 stages, but only the first of each family is drawn | The physics works for all 15 and was tested for all 15. The three drawings were tested on the page. Nothing was drawn to stand in for the other twelve |
+| One board says gentle up to 10%, the other up to 15% | 12% |
+| "The bottom of the companion window" | The creature has no room of its own, it lives on the desktop. So it is the bottom of the screen without the Dock |
+
+### What was checked
+
+| Check | Result |
+|---|---|
+| 15 stages, 3 distances, 6 sizes, 3 screens (810 falls) | Always gentle, medium, heavy in that order, and each harder than the one below |
+| Let go at 4 heights, 6 sizes, 3 screens, 3 Docks | Always ends with its feet on the ground, only ever moves down, and gets faster all the way |
+| The real page with the real clock, off screen | From 40, 230 and 650 points: squashed to 94%, 81% and 64% of its height, bounced 2, 12 and 34 points, all as calculated |
+| Processor and memory, before and after | 1% and 4% of a core for the page, as before. About 6 MB more memory |
+| Caught in the air, a new size, or an approval card in the middle of a fall | Ends on the ground |
+| Sign-in screen closed by force, by shortcut, or passed by asking Python directly | Refused each time |
+
+Not checked: more than one real monitor, a real change of the Dock, and over an app in full screen, where macOS may still count the Dock.
+
 ## 27 December 2026 · An installer for testers
 
 `uv run python make_installer.py` makes `dist/Wisp Beta.dmg` (about 340 MB). The app in it needs no Terminal, Python or Homebrew.

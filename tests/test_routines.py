@@ -24,6 +24,8 @@ import shortcuts
 import store
 import tools
 
+main.record.LOCK = Path("not a copy made for testers")  # that one refuses everything until someone signs in: see test_testing.py
+
 SUNDAY = datetime(2026, 12, 27, 9, 0)
 
 
@@ -90,11 +92,11 @@ class Briefing(Practice):
         with patch.object(main, "datetime", types.SimpleNamespace(now=lambda: SUNDAY)):
             self.api._do_what_is_due(SUNDAY)
             self.finished()
-        self.assertFalse(self.asked_mac)  # macOS must not ask for permission when nobody asked for anything
-        self.assertEqual(store.mentions("today"), [])
-        self.assertIsNone(tools.recall("whats on today", []))
-        self.api._ask(None, "good morning", "talk", aloud=False)
-        self.finished()
+            self.assertFalse(self.asked_mac)  # macOS must not ask for permission when nobody asked for anything
+            self.assertEqual(store.mentions("today"), [])
+            self.assertIsNone(tools.recall("whats on today", []))
+            self.api._ask(None, "good morning", "talk", aloud=False)
+            self.finished()
         self.assertTrue(self.asked_mac)
         self.assertEqual(len(store.mentions("morning")), 2)
 

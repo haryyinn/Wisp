@@ -77,22 +77,22 @@ uv run python app/main.py
 - **It still asks for a click** if it has read a file, a web page or your calendar in this chat and then wants to do something you did not say yourself, because text in there could try to steer it. Opening an app, tasks and events never need one. To get a card for every action, switch on "Ask me before every action" in Settings. Return never approves a card.
 - **Activity** (bottom left) lists what it did, what was refused and what you turned down. Deleting a chat does not clear it.
 - It remembers across all your chats. Before answering, it looks for earlier messages that share words with your question, so mention the subject ("my jackets supplier", not "that guy"). A grey "Remembered…" line shows exactly what it used. Deleting a chat makes it forget that chat.
-- The first time, you choose a companion: **Tumbri**, **Pyrel** or **Aqualin**. It appears at the bottom right of your desktop and shows what Wisp is doing. Drag it anywhere, right-click for sizes and Hide.
+- The first time, you choose a companion: **Tumbri**, **Pyrel** or **Aqualin**. It drops in at the bottom right of your desktop and shows what Wisp is doing. Drag it anywhere and let go: it falls to the bottom of the screen, and lands harder the higher you dropped it. Right-click for sizes and Hide.
 - **Settings** (bottom left, or ⌘,) has light and dark mode, the character and its size, what it calls you, what you call it, and how it sounds. "Anything else I should know?" is for facts and wishes such as "I'm a student" or "no emoji".
 - **Click the creature** and a speech bubble opens over its head to talk in. Click again, press Esc or × to close it. It shows the same chats as the full window. Double-click opens the full window. Stroke it up and down, without pressing, to pet it. Clicking it while it sleeps startles it.
-- **Feed it:** drag the berry from the menu bar onto the desktop and let go to throw it, or click the berry to toss one. The creature goes to get it.
+- **Feed it:** drag the berry from the menu bar onto the desktop and let go to throw it, or click the berry to toss one. The berry comes to rest at the bottom of the screen, and the creature goes to get it.
 - Click a grey line such as "Read orders.xlsx" to see exactly what it found.
 - The model uses about 3.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes about a second. The first time, or after an update or a change to the folders or how it talks, it takes a few seconds more. During a conversation it stays awake.
 
 ## Test it with other people
 
-People you invite can help find problems. Wisp asks them once, on its own screen, and keeps nothing unless they sign in, tick the boxes and click **Take part**. If you got Wisp from GitHub, you never see any of this.
+People you invite can help find problems. In the copy they get, nothing works until they sign in, tick the boxes and click **Agree and start**. They do this once. Your own Wisp asks you too, as soon as the lock below exists. If you got Wisp from GitHub, you never see any of this.
 
 **What it keeps:** what they asked, what Wisp did with which tools, the answer, whether it worked, why not, how many seconds it took, and faults in the microphone or the window. Under each answer they can say whether it really worked. It is one file on their Mac, `data/test-record.jsonl`, with one line for each task.
 
 **What it leaves out:** sound, and what is in their files, mail, notes, calendar, earlier chats and screen. Answers in that chat that could repeat it are left out too. E-mail addresses, long numbers and passwords in what they say are hidden as far as Wisp recognises them.
 
-**Nothing is sent by itself.** In **Testing** (bottom left) they can read everything, save a locked file to their Desktop and send it to you, or stop and delete it all.
+**Nothing is sent by itself.** In **Testing** (bottom left) they can read everything, save a locked file to their Desktop and send it to you, or stop and delete it all. Wisp then closes, and asks for their yes again the next time.
 
 ### Before you invite anyone
 
@@ -121,7 +121,7 @@ After about a minute you have `dist/Wisp Beta.dmg` (340 MB). Do the steps above 
 
 - **They need** an Apple chip, macOS 26 or newer and 10 GB of free space. They need no Terminal, Python or Homebrew.
 - **The first time, macOS refuses to open it**, because it is not registered with Apple. `How to open Wisp.txt` in the disk image says what to do: System Settings, Privacy & Security, **Open Anyway**. Only Apple's paid [Developer Program](https://developer.apple.com/programs/) makes that step go away.
-- **Then Wisp asks to download its language model** (6.2 GB). It goes on after a break, and a file that is not exactly the right one is thrown away.
+- **Then they sign in and agree, and Wisp asks to download its language model** (6.2 GB). It goes on after a break, and a file that is not exactly the right one is thrown away.
 - **What is in it:** Wisp, Python, the engines and the voices. Your chats, settings and key are not, and the builder stops if it finds your key or your folder's name in it.
 - **It is a separate app** called Wisp Beta. It keeps its things in `~/Library/Application Support/Wisp`, so you can try it beside your own Wisp.
 - **Licences** are in the app under `Contents/Resources/licences`. One part of the voice, eSpeak NG, has the GPL 3, which has rules for passing it on. Read them before you offer the app to everyone.
@@ -135,6 +135,8 @@ uv run python read_records.py
 ```
 
 In `records/results` you then find `summary.md` (how much worked and how fast), `tasks.csv` (every task), `problems.csv` (what went wrong, the most frequent first) and `training.jsonl` (examples without names, only from people who allowed training). If someone wants their data gone, delete their files and run it again.
+
+**Claude Cowork can go through the results for you**, but it cannot collect or host them: it works on folders on your own Mac. Give it only the folder `records/results`, never `data` or `testing`. What it reads goes to Anthropic, and the terms tell testers so.
 
 ## What is where
 
@@ -155,22 +157,23 @@ In `records/results` you then find `summary.md` (how much worked and how fast), 
 | `app/safety.py` | Decides which folders and files are allowed, and locks commands in a sandbox |
 | `app/companion.py` | The creature's own window: place, size, touch and status, and the speech bubble |
 | `app/berry.py` | The berry in the menu bar and how it flies |
+| `app/fall.py` | How fast it falls, how hard it lands and how high it bounces |
 | `app/travel.py` | The short-lived window in which the creature travels to a berry |
 | `app/model.py` | Starts, stops and talks to the model |
 | `app/speech.py` | Listens, writes down and speaks, in its own process without internet |
 | `app/voice.py` | Starts and stops that process, and turns answers into sentences to say |
-| `app/record.py` | For testers: the consent, the record of tasks and problems, and the locked file |
+| `app/record.py` | For testers: the terms, the record of tasks and problems, and the locked file |
 | `app/signin.py` | For testers: sign in with Google, in the browser |
 | `app/places.py` | Where things are: in this folder, or in the user's Library for the app that testers get |
 | `app/fetch.py` | Downloads the model the first time, and checks it |
 | `app/store.py` | Saves chats, the activity log and your settings |
 | `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, `format.js` for text and maths, and `board.html` with `board.js` for the whiteboard |
-| `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings (`characters/`) and the berry (`berry.svg`) |
+| `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings and landings (`characters/`) and the berry (`berry.svg`) |
 | `make_app.py` | Makes the app in Applications |
 | `make_installer.py` | Makes the disk image for testers, in `dist/` |
 | `read_records.py` | For whoever runs a test: opens what testers send and makes the tables |
 | `testing/`, `records/` | The lock and Google's file for testers, and what they sent back. Git ignores both |
-| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines, testing and companion |
+| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines, testing, companion and its falls |
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |
 | `models/` | The model file, and the voice files in `voice/` |

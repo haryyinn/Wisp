@@ -195,6 +195,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 14px; }
 /* The test. Plain on purpose: this is where someone says yes */
 #testing { width: 560px; padding-bottom: 0; }
 #testing [hidden] { display: none; }
+#testing:has(#join:not([hidden]))::backdrop { background: var(--page); } /* nothing else is there until they agree */
 #testing ul { margin: 0; padding-left: 18px; list-style: disc; font-size: 13px; }
 #testing li { display: list-item; padding: 1px 0; border: 0; }
 #testing h3 { margin: 14px 0 4px; }

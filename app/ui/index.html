@@ -94,15 +94,15 @@
 
   <dialog id="testing">
     <form id="join">
-      <h2>Help test Wisp</h2>
-      <p>Wisp is still being tested. If you take part, it keeps a record of how well it works for you. If not, Wisp works just the same and keeps no record.</p>
-      <div id="told"></div>
-      <h3>Who you are</h3>
+      <h2>Welcome to Wisp</h2>
+      <p>To use this test version, sign in and agree to the terms below. You do this only once.</p>
+      <h3>Sign in</h3>
       <div id="with-google"><button type="button" id="google">Sign in with Google</button><p id="signed-in" role="status"></p></div>
       <div id="by-hand"><label>Name <input name="name" maxlength="80" autocomplete="off"></label><label>E-mail <input name="email" type="email" maxlength="120" autocomplete="off"></label></div>
+      <div id="told"></div>
       <h3>Your yes</h3>
       <div id="asked"></div>
-      <footer><button type="button" id="skip-test">No thanks</button><p id="join-problem" role="alert"></p><button id="join-test">Take part</button></footer>
+      <footer><button type="button" id="close-wisp">Close Wisp</button><p id="join-problem" role="alert"></p><button id="join-test">Agree and start</button></footer>
     </form>
     <section id="joined">
       <h2>Testing</h2>
@@ -129,7 +129,7 @@
       <div id="creatures" role="radiogroup" aria-label="Character"></div>
       <label>Size <input type="range" id="companion-height"></label>
       <div class="row" id="companion-sizes"></div>
-      <div class="row" id="play">See it move: <button value="hop">Hop</button><button value="petted">Pet</button><button value="startled">Startle</button><button value="berry">Toss a berry</button></div>
+      <div class="row" id="play">See it move: <button value="hop">Hop</button><button value="petted">Pet</button><button value="startled">Startle</button><button value="fall">Drop</button><button value="berry">Toss a berry</button></div>
       <div class="row">
         <label><input type="checkbox" id="companion-shown"> Show on the desktop</label>
         <label><input type="checkbox" id="companion-on-top"> Keep above other windows</label>

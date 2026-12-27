@@ -1,4 +1,5 @@
 """The test record: what a tester asked, what Wisp did, how long it took and what went wrong. Only for people who agreed to it.
+A copy made for a test does nothing at all before that.
 
 It is one file on the tester's own Mac, with one line for each task. Nothing is ever sent from here: the tester saves a locked copy and
 sends it themself, and only whoever runs the test can open that copy, with read_records.py."""
@@ -19,12 +20,17 @@ import safety
 import store
 import tools
 
-VERSION = "1.1"  # raise this for every new copy that goes to testers, so that a problem can be traced to one
+VERSION = "1.2"  # raise this for every new copy that goes to testers, so that a problem can be traced to one
 TESTING = safety.ROOT / "testing"  # only in copies made for a test. Git ignores it
 LOCK = TESTING / "lock.pem"  # locks the copies. The key that opens them never leaves the Mac of whoever runs the test
 MAKER = TESTING / "maker.json"  # who runs the test and how to reach them
 
 TOLD = {
+    "What Wisp is": (
+        "A test version. It makes mistakes, so check anything that matters",
+        "It does what you ask on this Mac straight away, such as opening apps and changing files. Deleted files go to the Trash",
+        "It works on this Mac. It goes online for questions that need it, to download its model, and to sign you in",
+    ),
     "What is written down": (
         "What you ask Wisp, as text, whether you type or speak",
         "What Wisp did and answered, how long it took, and whether it worked",
@@ -39,12 +45,14 @@ TOLD = {
     "What happens with it": (
         "It stays on this Mac. You save a file and send it yourself, whenever you like",
         "The file is locked. Only {maker} can open it",
-        "You can read it all first, and stop and delete it at any time. To have a file deleted that you already sent, ask {contact}",
+        "{maker} may go through it with Claude, an online AI made by Anthropic, to find out what went wrong",
+        "You can read it all first, and stop and delete it at any time. Wisp then closes, and asks for your yes again before you can use it",
+        "To have a file deleted that you already sent, ask {contact}",
     ),
 }
 ASKED = {
     "adult": "I am 18 or older.",
-    "record": "I agree that Wisp keeps this record, and that {maker} uses the files I send to find and fix problems.",
+    "record": "I have read this. I agree that Wisp keeps this record, and that {maker} uses the files I send to find and fix problems.",
     "training": "{maker} may also use them to train Wisp's AI. This one is optional.",
 }
 
@@ -68,23 +76,24 @@ def state():
     told = {title: [_named(line) for line in lines] for title, lines in TOLD.items()}
     answer = _answer()
     joined = isinstance(answer, dict)
-    return {"available": LOCK.exists(), "undecided": not answer, "joined": joined, "person": answer["person"] if joined else None, "told": told, "asked": {name: _named(line) for name, line in ASKED.items()}}
+    return {"available": LOCK.exists(), "locked": locked(), "joined": joined, "person": answer["person"] if joined else None, "told": told, "asked": {name: _named(line) for name, line in ASKED.items()}}
 
 
 def on():
     return LOCK.exists() and isinstance(_answer(), dict)
 
 
+def locked():
+    """A copy made for a test opens only for someone who signed in and agreed."""
+    return LOCK.exists() and not on()
+
+
 def join(person, ticks):
     """The tester agreed. Only true ticks count, and the exact words they agreed to are kept with them."""
     if any(ticks.get(name) is not True for name in ("adult", "record")):
-        raise ValueError("Please tick the first two boxes to take part.")
+        raise ValueError("Please tick the first two boxes to start.")
     agreed = {name: _named(line) if ticks.get(name) is True else "no" for name, line in ASKED.items()}
     _save({"tester": secrets.token_hex(6), "person": person, "agreed": agreed, "when": _now()})
-
-
-def skip():
-    _save("no")
 
 
 def leave():

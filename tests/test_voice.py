@@ -18,6 +18,8 @@ import speech
 import store
 import voice
 
+main.record.LOCK = Path("not a copy made for testers")  # that one refuses everything until someone signs in: see test_testing.py
+
 
 class Talking(unittest.TestCase):
     """The app's side: when the microphone may open, and where the words go."""

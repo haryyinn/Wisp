@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="landing" viewBox="0 -60 960 1020" data-type="fire" stroke-linecap="round" stroke-linejoin="round" opacity="0">
+  <!-- A burst of flame, embers, sparks and a little smoke, where Pyrel and its later stages land. ../../style.css moves the parts, and fall.py says how big they are -->
+  <path class="streaks" fill="none" stroke="#ffb52e" stroke-width="12" d="M150 -170V190M300 -400V-60M520 -470V-190M690 -400V-90M850 -260V60"/>
+  <g class="reach">
+    <g fill="none" stroke="#ffb52e" stroke-width="16"><ellipse class="ring" cx="500" cy="926" rx="760" ry="30"/><ellipse class="ring" cx="500" cy="926" rx="560" ry="20"/></g>
+    <g fill="#b9a99f" stroke="#8b8583" stroke-width="7">
+      <g transform="translate(40 872) scale(1.25)"><path class="cloud" style="--x: -420px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(150 890) scale(0.9)"><path class="cloud" style="--x: -250px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(840 890) scale(0.9)"><path class="cloud" style="--x: 250px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(960 872) scale(1.3)"><path class="cloud" style="--x: 430px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+    </g>
+    <g class="crown">
+      <path fill="#f0562a" stroke="#c5281a" stroke-width="7" d="M-200 930Q-182 894 -244 870Q-88 887 -65 905Q-56 821 -134 765Q5 822 30 880Q40 838 -12 810Q102 845 125 880Q134 730 97 630Q199 736 228 842Q239 769 238 720Q311 781 338 842Q348 661 366 540Q418 672 445 804Q456 700 500 630Q530 717 560 804Q572 634 646 520Q646 679 672 838Q683 761 774 710Q752 774 780 838Q791 701 909 610Q859 743 882 875Q892 830 1025 800Q955 838 980 875Q990 800 1147 750Q1052 825 1075 901Q1084 876 1256 860Q1160 895 1200 930Z"/>
+      <path fill="#ffb52e" d="M-88 930Q-73 902 -125 884Q7 897 25 911Q33 846 -33 803Q84 847 105 891Q114 859 70 838Q166 864 185 891Q193 776 162 699Q247 781 271 862Q281 806 280 768Q341 815 364 862Q372 723 387 630Q431 731 454 833Q463 753 500 699Q525 766 550 833Q560 702 623 614Q623 737 645 859Q654 800 731 761Q712 810 735 859Q744 754 843 684Q801 786 821 888Q829 853 941 830Q882 859 903 888Q912 830 1043 791Q964 849 983 907Q991 889 1135 876Q1054 903 1088 930Z"/>
+      <path fill="#ffe98f" d="M38 930Q50 911 9 898Q112 907 127 916Q133 872 81 842Q173 872 190 903Q196 881 162 866Q238 884 252 903Q258 823 234 769Q301 826 320 883Q328 844 327 817Q375 850 393 883Q400 786 411 721Q446 792 464 862Q471 806 500 769Q520 816 540 862Q548 771 597 710Q597 795 614 880Q621 839 681 812Q667 846 685 880Q692 807 770 758Q737 830 752 901Q759 876 846 860Q800 881 817 901Q823 860 927 833Q865 874 880 914Q885 901 999 892Q936 911 962 930Z"/>
+    </g>
+    <g stroke="#c5281a" stroke-width="7">
+      <g transform="translate(221 900)"><g class="across" style="--x: -620px"><g class="up" style="--y: -330px"><path fill="#ffb52e" d="M0 34C-28 20 -25 -11 -6 -28C-6 -14 3 -11 6 -42C31 -20 36 17 0 34Z"/></g></g></g>
+      <g transform="translate(275 900)"><g class="across" style="--x: -500px"><g class="up" style="--y: -520px"><circle fill="#ffe98f" stroke-width="5" r="10"/></g></g></g>
+      <g transform="translate(329 900)"><g class="across" style="--x: -380px"><g class="up" style="--y: -300px"><path fill="#f0562a" d="M0 34C-28 20 -25 -11 -6 -28C-6 -14 3 -11 6 -42C31 -20 36 17 0 34Z"/></g></g></g>
+      <g transform="translate(378 900)"><g class="across" style="--x: -270px"><g class="up" style="--y: -640px"><path fill="#ffb52e" d="M0 34C-28 20 -25 -11 -6 -28C-6 -14 3 -11 6 -42C31 -20 36 17 0 34Z"/></g></g></g>
+      <g transform="translate(442 900)"><g class="across" style="--x: -130px"><g class="up" style="--y: -480px"><circle fill="#ffe98f" stroke-width="5" r="10"/></g></g></g>
+      <g transform="translate(554 900)"><g class="across" style="--x: 120px"><g class="up" style="--y: -560px"><path fill="#f0562a" d="M0 34C-28 20 -25 -11 -6 -28C-6 -14 3 -11 6 -42C31 -20 36 17 0 34Z"/></g></g></g>
+      <g transform="translate(617 900)"><g class="across" style="--x: 260px"><g class="up" style="--y: -690px"><path fill="#ffb52e" d="M0 34C-28 20 -25 -11 -6 -28C-6 -14 3 -11 6 -42C31 -20 36 17 0 34Z"/></g></g></g>
+      <g transform="translate(676 900)"><g class="across" style="--x: 390px"><g class="up" style="--y: -340px"><circle fill="#ffe98f" stroke-width="5" r="10"/></g></g></g>
+      <g transform="translate(730 900)"><g class="across" style="--x: 510px"><g class="up" style="--y: -540px"><path fill="#f0562a" d="M0 34C-28 20 -25 -11 -6 -28C-6 -14 3 -11 6 -42C31 -20 36 17 0 34Z"/></g></g></g>
+      <g transform="translate(788 900)"><g class="across" style="--x: 640px"><g class="up" style="--y: -310px"><path fill="#ffb52e" d="M0 34C-28 20 -25 -11 -6 -28C-6 -14 3 -11 6 -42C31 -20 36 17 0 34Z"/></g></g></g>
+    </g>
+  </g>
+</svg>

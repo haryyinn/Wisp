@@ -2,12 +2,14 @@
    eyes-open, eyes-closed, eyes-happy, brows, mouth-smile, mouth-small, mouth-calm, snore, scare and puff (seen only when it is startled), far-legs and near-legs,
    and for berries: treat (the berry it holds), front-leg (the leg it lifts), paw (the same leg, lifted) and whirl (the leaves, flames or water it travels in).
    spark holds the small leaves, embers or bubbles it gives off, and data-type on the drawing says which kind it is: grass, fire or water.
+   Each has a landing.svg too, with what flies up where it lands: streaks, reach (all that follows), ring, cloud, crown, and across and up (the two directions of one leaf, spark or drop).
    companion.py loads this file. On <body> it sets data-status to what the assistant is really doing, data-voice to listening or speaking, data-act to a short reaction, and noticed while the pointer is over it. */
 
 html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; user-select: none; }
 .left svg, .left .snore { scale: -1 1; transform-box: fill-box; transform-origin: center; } /* it turns to face a berry on its left */
 svg { display: block; width: 100%; height: 100%; }
-.hearts { position: absolute; inset: 0; fill: #f0526a; stroke: #fff; stroke-width: 7; }
+.stand { position: absolute; } .stand svg { position: absolute; inset: 0; overflow: visible; } /* the space around it is for landings */
+.hearts { fill: #f0526a; stroke: #fff; stroke-width: 7; }
 .hearts path { opacity: 0; transform-box: fill-box; transform-origin: center; }
 
 /* One look per status. Anything not mentioned keeps the ready look. */
@@ -118,6 +120,56 @@ svg { display: block; width: 100%; height: 100%; }
   [data-type="water"] { .creature { animation: rock 0.6s ease-in-out 3 alternate; } .tail { animation: swish 1.2s infinite; } }
 }
 
+/* It is let go above the ground. companion.py moves its window down, and fall.py says how fast, how flat it gets and how high it bounces: the numbers here all come from there.
+   Just before the ground it shuts its eyes and pulls itself together */
+[data-act="fall"], [data-act="land"] {
+  .near-legs, .far-legs { scale: 1; translate: 0 0; transition-duration: 0.12s; }
+  .snore, .dim { opacity: 0; animation: none; }
+  .landing { opacity: 1; }
+  .near-ear { --rush: 26deg; } .far-ear { --rush: -24deg; } .tail { --rush: 17deg; } .stalk { --rush: 15deg; } .head { --rush: -3deg; }
+}
+[data-act="fall"] {
+  .creature { translate: 0 0; animation: rush-down var(--falls) cubic-bezier(0.33, 0, 0.67, 0.33) both, brace var(--ready) ease-in calc(var(--falls) - var(--ready)) forwards; }
+  :is(.near-ear, .far-ear, .tail, .stalk, .head) { animation: stream var(--falls) ease-in both; }
+  .eyes-closed, .eyes-happy, .mouth-calm, .mouth-smile, .brows, .shadow, .reach { opacity: 0; animation: none; }
+  .eyes-open { opacity: 1; animation: unseen 0.01s calc(var(--falls) - var(--ready)) forwards; }
+  .eyes-closed { animation: seen 0.01s calc(var(--falls) - var(--ready)) forwards; }
+  .mouth-small { opacity: 1; scale: calc(1 + 1.6 * var(--force)); transform-box: fill-box; transform-origin: center; }
+  .streaks { animation: streak var(--falls) ease-in both; }
+}
+[data-act="land"] {
+  --down: calc(var(--hit) + var(--air)); --land: calc(var(--down) + var(--settle));
+  .creature { translate: 0 0; animation: hit var(--hit), rebound var(--air) var(--hit), settle var(--settle) var(--down); }
+  .shadow { animation: shadow var(--air) var(--hit); }
+  :is(.near-ear, .far-ear, .tail, .stalk, .head) { animation: flop var(--land); }
+  :is(.eyes-open, .eyes-happy, .mouth-smile, .mouth-small) { animation: unseen var(--down); }
+  :is(.eyes-closed, .mouth-calm) { animation: seen var(--down); }
+  .streaks { opacity: 0; }
+  .reach { scale: var(--burst); transform-origin: 500px 926px; }
+  .ring { animation: ripple var(--lasts) ease-out both; transform-box: fill-box; transform-origin: center; } .ring + .ring { animation-delay: 0.09s; }
+  .crown { animation: crown calc(0.75 * var(--lasts)) both; transform-box: fill-box; transform-origin: bottom; }
+  .cloud { animation: billow var(--lasts) ease-out both; transform-box: fill-box; transform-origin: center; }
+  .across { animation: across var(--lasts) linear both; } .up { animation: up var(--lasts) both; transform-box: fill-box; transform-origin: center; }
+  [data-type="grass"] { --spin: 200deg; }
+}
+/* A small step down stirs a few leaves, sparks or drops. The clouds come only with a heavy landing */
+[data-impact="gentle"] :is(.streaks, .crown, .cloud, :nth-child(odd) > .across), [data-impact="medium"] .cloud { display: none; }
+
+@keyframes rush-down { from { scale: 1; } to { scale: var(--thin) var(--stretch); } }
+@keyframes brace { from { scale: var(--thin) var(--stretch); } to { scale: calc(1 + 0.05 * var(--force)) calc(1 - 0.08 * var(--force)); } }
+@keyframes stream { from { rotate: 0deg; } to { rotate: calc(var(--rush) * var(--force)); } }
+@keyframes hit { 0% { scale: calc(1 + 0.05 * var(--force)) calc(1 - 0.08 * var(--force)); } 45%, 60% { scale: var(--wide) var(--flat); } 100% { scale: calc(1 - 0.06 * var(--force)) calc(1 + 0.1 * var(--force)); } }
+@keyframes rebound { 0% { translate: 0 0; scale: calc(1 - 0.06 * var(--force)) calc(1 + 0.1 * var(--force)); animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); } 50% { translate: 0 var(--lift); scale: 1; animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); } 100% { translate: 0 0; scale: 1; } }
+@keyframes settle { 0% { scale: 1; } 30% { scale: calc(0.7 + 0.3 * var(--wide)) calc(0.65 + 0.35 * var(--flat)); } 65% { scale: calc(1.1 - 0.1 * var(--wide)) calc(1.12 - 0.12 * var(--flat)); } 100% { scale: 1; } }
+@keyframes flop { 0% { rotate: calc(var(--rush) * var(--force)); } 22% { rotate: calc(-0.8 * var(--rush) * var(--burst)); } 50% { rotate: calc(0.4 * var(--rush) * var(--burst)); } 75% { rotate: calc(-0.15 * var(--rush) * var(--burst)); } 100% { rotate: 0deg; } }
+@keyframes seen { from, to { opacity: 1; } }
+@keyframes unseen { from, to { opacity: 0; } }
+@keyframes streak { from { opacity: 0; } to { opacity: calc(0.8 * var(--force)); } }
+@keyframes ripple { 0% { opacity: 0.9; scale: 0.25; } 100% { opacity: 0; scale: 1.15; } }
+@keyframes crown { 0% { opacity: 1; scale: 0.7 0.1; } 14% { opacity: 1; scale: 1 1.05; } 42% { opacity: 1; scale: 1.05 0.7; } 100% { opacity: 0; scale: 1.12 0.06; } }
+@keyframes billow { 0% { opacity: 0; translate: 0 0; scale: 0.3; } 20% { opacity: 0.95; } 100% { opacity: 0; translate: var(--x) -40px; scale: 1.25; } }
+@keyframes across { from { translate: 0 0; } to { translate: var(--x) 0; } }
+@keyframes up { 0% { opacity: 1; translate: 0 0; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); } 45% { translate: 0 var(--y); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); } 85% { opacity: 1; } 100% { opacity: 0; translate: 0 10px; rotate: var(--spin, 0deg); } }
 @keyframes breathe { 0%, 60%, 100% { scale: 1; } 30% { scale: 1.008 0.985; } }
 @keyframes sway { 0%, 60%, 100% { rotate: 0deg; } 30% { rotate: 4deg; } }
 @keyframes nod { 0%, 60%, 100% { rotate: 0deg; } 30% { rotate: 3deg; } }
@@ -170,4 +222,4 @@ svg { display: block; width: 100%; height: 100%; }
 @keyframes hidden { 0%, 90% { opacity: 0; } }
 @keyframes shown { 0%, 90% { opacity: 1; } }
 
-@media (prefers-reduced-motion: reduce) { *, [data-act] * { animation: none !important; transition: none !important; } [data-act="enjoy"] :is(.treat, .hearts path), [data-act="petted"] .hearts path { opacity: 1; } .whirl { opacity: 0 !important; } }
+@media (prefers-reduced-motion: reduce) { *, [data-act] * { animation: none !important; transition: none !important; } [data-act="enjoy"] :is(.treat, .hearts path), [data-act="petted"] .hearts path { opacity: 1; } :is(.whirl, .landing) { opacity: 0 !important; } }

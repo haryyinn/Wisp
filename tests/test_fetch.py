@@ -18,6 +18,8 @@ import fetch
 import main
 import store
 
+main.record.LOCK = Path("not a copy made for testers")  # that one refuses everything until someone signs in: see test_testing.py
+
 FILE = bytes(range(256)) * 20_000  # 5 MB
 
 

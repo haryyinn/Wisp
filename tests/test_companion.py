@@ -15,6 +15,8 @@ import main
 import store
 import travel
 
+main.record.LOCK = Path("not a copy made for testers")  # that one refuses everything until someone signs in: see test_testing.py
+
 
 class Settings(unittest.TestCase):
     def setUp(self):
@@ -111,7 +113,7 @@ class Settings(unittest.TestCase):
         """Where the bubble goes for a creature at x, y on a 1470 by 860 screen: its corner, height, tail direction and tail place."""
         rect, wide = companion.AppKit.NSMakeRect, height * companion.SHAPE
         self.pet._panel, self.pet._bubble, self.pet._bubble_page, self.pet._crown = MagicMock(), MagicMock(), MagicMock(), 0.2
-        self.pet._panel.frame.return_value = rect(x, y, wide, height)
+        self.pet._where = lambda: rect(x, y, wide, height)
         self.pet._panel.screen.return_value.visibleFrame.return_value = rect(0, 0, 1470, 860)
         self.pet._bubble_height = tall
         self.pet._place_bubble()
@@ -178,8 +180,8 @@ class Fetching(unittest.TestCase):
     def stand(self, x, y, height=160):
         self.frame = companion.AppKit.NSMakeRect(x, y, height * companion.SHAPE, height)
         self.pet._berry = MagicMock(size=max(0.21 * height, 26))
-        self.pet._panel.frame.side_effect = lambda: self.frame
-        self.pet._panel.setFrameOrigin_.side_effect = lambda corner: setattr(self, "frame", companion.AppKit.NSMakeRect(*corner, *self.frame.size))
+        self.pet._where = lambda: self.frame
+        self.pet._move = lambda corner, _=None: setattr(self, "frame", companion.AppKit.NSMakeRect(*corner, *self.frame.size))
 
     def acts(self):
         scripts = [call.args[0] for call in self.pet._page.evaluateJavaScript_completionHandler_.call_args_list]
@@ -205,15 +207,16 @@ class Fetching(unittest.TestCase):
             self.assertEqual(self.frame.origin.x < before, left, x)
             self.assertAlmostEqual(across, 0, places=3)  # its mouth is exactly there before the berry goes
 
-    def test_it_reaches_every_corner_at_every_size_without_leaving_the_screen(self):
+    def test_it_reaches_every_berry_at_every_size_and_stays_on_the_ground(self):
         for height in (80, 160, 420):
-            for x, y in ((18, 18), (1452, 18), (18, 842), (1452, 842), (735, 430)):
-                self.stand(700, 100, height)
+            for x, y in ((18, 18), (1452, 18), (735, 18), (735, 44)):  # a berry always comes to rest on the ground
+                self.stand(700, 0, height)
                 across, up = self.throw(x, y)
                 (left, bottom), (wide, high) = self.frame
-                self.assertTrue(left >= 0 and bottom >= 0 and left + wide <= 1470 and bottom + high <= 860, self.frame)
+                self.assertTrue(left >= 0 and left + wide <= 1470, self.frame)
+                self.assertAlmostEqual(bottom, -companion.SOLES * height)  # its feet are exactly on the ground
                 self.assertLess(abs(across), 0.2 * wide, (height, x, y))  # it hops the rest of the way
-                self.assertLess(abs(up), 0.6 * high, (height, x, y))  # at the very top the berry drops into its mouth
+                self.assertLess(abs(up), 0.6 * high, (height, x, y))  # the berry jumps into its mouth
 
     def test_the_steps_come_in_order_and_the_real_status_returns(self):
         self.pet._status = "thinking"
@@ -298,11 +301,11 @@ class Throwing(unittest.TestCase):
     SCREEN = companion.AppKit.NSMakeRect(0, 0, 1470, 860)
 
     def test_a_berry_flies_the_way_it_was_thrown_and_stays_on_the_screen(self):
-        self.assertEqual(berry.landing((700, 400), (0, 0), self.SCREEN, 36), (700, 400))
-        self.assertEqual(berry.landing((700, 400), (-1000, 0), self.SCREEN, 36), (400, 400))
-        self.assertEqual(berry.landing((700, 400), (1000, 100), self.SCREEN, 36), (1000, 430))
+        self.assertEqual(berry.landing((700, 400), (0, 0), self.SCREEN, 36), (700, 18))  # always on the ground, where the creature is
+        self.assertEqual(berry.landing((700, 400), (-1000, 0), self.SCREEN, 36), (400, 18))
+        self.assertEqual(berry.landing((700, 400), (1000, 100), self.SCREEN, 36), (1000, 18))
         self.assertEqual(berry.landing((700, 400), (9000, -9000), self.SCREEN, 36), (1452, 18))
-        self.assertEqual(berry.landing((700, 885), (-9000, 0), self.SCREEN, 36), (18, 842))  # let go over the menu bar
+        self.assertEqual(berry.landing((700, 885), (-9000, 0), self.SCREEN, 36), (18, 18))  # let go over the menu bar
 
     def test_the_flight_starts_in_the_hand_and_ends_where_it_lands(self):
         start, end = (100, 700), (900, 50)
@@ -388,23 +391,32 @@ class SmallChat(unittest.TestCase):
 
 class Artwork(unittest.TestCase):
     def test_every_creature_has_every_part_the_movements_use(self):
-        used = set(re.findall(r"\.([a-z][a-z-]*)", companion.PAGE.format(style=(companion.FOLDER / "style.css").read_text(), status="", artwork="")))
-        used -= {"css", "js", "py", "noticed", "left", "hearts"}  # the last three are on the page, not in the drawings
+        used = set(re.findall(r"\.([a-z][a-z-]*)", companion.PAGE.format(style=(companion.FOLDER / "style.css").read_text(), status="", space="", landing="", artwork="")))
+        used -= {"css", "js", "py", "svg", "noticed", "left", "hearts", "stand"}  # the last four are on the page, not in the drawings
         used -= {"stalk"}  # only Tumbri has a lantern
         self.assertIn("eyes-open", used)
         for creature in companion.CREATURES:
-            drawing = (companion.FOLDER / companion._drawing(creature)).read_text()
-            self.assertEqual(used - set(re.findall(r'class="([a-z-]+)"', drawing)), set(), creature)
+            file = companion.FOLDER / companion._drawing(creature)
+            drawing, landing = file.read_text(), file.with_name("landing.svg").read_text()
+            self.assertEqual(used - set(re.findall(r'class="([a-z-]+)"', drawing + landing)), set(), creature)
+            self.assertIn(f'viewBox="0 -60 960 1020" data-type="{companion.KINDS[creature]}"', landing)
+            self.assertIn('opacity="0">\n', landing)  # not seen until it lands
             self.assertIn(f'viewBox="0 -60 960 1020" data-type="{companion.KINDS[creature]}"', drawing)
             self.assertEqual(drawing.count("<!--berry-->"), 1)
             self.assertEqual(re.findall('class="(?:scare|puff|spark|whirl|treat|paw)"(?! opacity="0"| [^>]*opacity="0")', drawing), [], "seen when it should not be")
+
+    def test_every_creature_has_its_feet_where_the_ground_is(self):
+        for creature in companion.CREATURES:
+            on_drawing = companion._outline(companion.FOLDER / companion._drawing(creature))
+            lowest = max(down for down in range(100) if any(on_drawing(across / 100, down / 100) for across in range(100)))
+            self.assertLessEqual(abs(1 - (lowest + 1) / 100 - companion.SOLES), 0.015, creature)
 
 
 class Safety(unittest.TestCase):
     def test_the_creature_has_no_way_to_act(self):
         code, treat, stage = (Path(module.__file__).read_text() for module in (companion, berry, travel))
         imported = lambda text: set(re.findall(r"^(?:import|from) (\w+)", text, re.M))
-        self.assertEqual(imported(code), {"math", "time", "pathlib", "AppKit", "WebKit", "PyObjCTools", "store", "berry", "travel"})
+        self.assertEqual(imported(code), {"math", "time", "pathlib", "AppKit", "WebKit", "PyObjCTools", "store", "berry", "fall", "travel"})
         self.assertEqual(imported(treat), {"math", "random", "time", "traceback", "pathlib", "AppKit", "PyObjCTools"})
         self.assertEqual(imported(stage), {"json", "pathlib", "AppKit", "WebKit", "PyObjCTools", "berry"})
         for page in (code, stage):

@@ -92,15 +92,59 @@ class Consent(Practice):
         self.assertIsNone(self.ask("hello", ("text", "Hi!")))
         self.assertFalse(record._file().exists())
 
-    def test_nothing_is_kept_before_a_yes_or_after_a_no(self):
+    def refuses(self):
+        """Whether Wisp does nothing at all, whichever way it is asked."""
+        model, voice = self.api._model, self.api._voice
+        voice.reset_mock()
+        chats = store.list_chats("")
+        with patch.object(main.agent, "wake") as wake, patch.object(main.agent, "answer") as answer, patch.object(main.fetch, "state", return_value={"needed": True}), patch.object(self.api, "_fetch") as get:
+            answers = [self.api.send(None, "open Notes", "quick"), self.api._ask(None, "hello", "talk", aloud=True)]
+            self.api.wake()
+            self.api.listen()
+            self.api._stand_by()
+            self.api.get_model()
+            time.sleep(0.05)
+        silent = not (wake.called or answer.called or get.called or voice.listen.called or voice.wait.called)
+        return silent and all("sign in" in answer.get("error", "") for answer in answers) and store.list_chats("") == chats and not model.start.called
+
+    def test_nothing_works_and_nothing_is_kept_before_a_yes(self):
         self.lock()
-        self.assertTrue(self.api.testing()["undecided"])
-        self.assertIsNone(self.ask("hello", ("text", "Hi!")))
-        self.api.skip_test()
-        self.assertFalse(self.api.testing()["undecided"])
-        self.assertIsNone(self.ask("hello", ("text", "Hi!")))
+        store.save_setting("wake", "on")
+        self.assertTrue(self.api.testing()["locked"])
+        self.assertTrue(self.refuses())
+        with self.assertRaises(ValueError):
+            record.join(RAVI, {"adult": True, "record": False})
+        self.assertTrue(self.refuses())
         self.assertFalse(record._file().exists())
         self.assertEqual(store.settings()["doing"], "")
+
+    def test_the_creature_and_the_microphone_come_only_after_the_yes(self):
+        self.lock()
+        window, small, self.api._companion = self.api._window, self.api._small, None
+        with patch.object(main, "Companion") as creature, patch.object(self.api, "_look_around"):
+            self.api._ready(window, small)
+            creature.assert_not_called()
+            self.assertIn("type your name", self.api.join_test(YES))
+            creature.assert_not_called()
+            self.assertIsNone(self.api.join_test(YES, "Ravi", "ravi@example.com"))
+            creature.assert_called_once()
+            self.api._voice.wait.assert_called()
+            self.api.join_test(YES, "Ravi", "ravi@example.com")
+            creature.assert_called_once()  # there is only ever one
+        self.assertFalse(self.api.testing()["locked"])
+
+    def test_someone_who_agreed_before_is_not_asked_again(self):
+        self.join()
+        window, small, self.api._companion = self.api._window, self.api._small, None
+        with patch.object(main, "Companion") as creature, patch.object(self.api, "_look_around"):
+            self.api._ready(window, small)
+        creature.assert_called_once()
+        self.assertFalse(self.api.testing()["locked"])
+
+    def test_an_earlier_no_counts_as_not_yet(self):
+        self.lock()
+        store.save_setting("testing", '"no"')
+        self.assertTrue(self.api.testing()["locked"])
 
     def test_only_real_ticks_count_and_the_words_are_kept(self):
         self.lock()
@@ -144,7 +188,10 @@ class Consent(Practice):
         self.ask("hello", ("text", "Hi!"))
         self.assertTrue(record._file().exists())
         task = record.Task("open my notes", "typed")
-        self.api.leave_test()
+        with patch.object(self.api, "_sleep") as sleep:
+            self.api.leave_test()
+        sleep.assert_called_once()  # without a yes Wisp closes
+        self.assertTrue(self.refuses())
         task.end()
         self.assertFalse(record._file().exists())
         self.assertFalse(record.on())
@@ -153,7 +200,7 @@ class Consent(Practice):
     def test_neither_the_voice_nor_the_model_can_say_yes(self):
         self.lock()
         for words in ("take part in the test", "I agree", "join the test"):
-            self.ask(words, ("text", "Okay."))
+            self.assertIn("error", self.api._ask(None, words, "quick", aloud=False))
         self.assertFalse(record.on())
         self.assertFalse({"join_test", "sign_in", "save_test_file"} & {tool["function"]["name"] for tool in tools.DEFINITIONS})
 

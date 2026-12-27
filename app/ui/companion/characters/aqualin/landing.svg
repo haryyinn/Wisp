@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="landing" viewBox="0 -60 960 1020" data-type="water" stroke-linecap="round" stroke-linejoin="round" opacity="0">
+  <!-- A splash, drops and ripples, where Aqualin and its later stages land. ../../style.css moves the parts, and fall.py says how big they are -->
+  <path class="streaks" fill="none" stroke="#a5f2f4" stroke-width="12" d="M150 -170V190M300 -400V-60M520 -470V-190M690 -400V-90M850 -260V60"/>
+  <g class="reach">
+    <g fill="none" stroke="#6bdcee" stroke-width="16"><ellipse class="ring" cx="500" cy="926" rx="760" ry="30"/><ellipse class="ring" cx="500" cy="926" rx="560" ry="20"/></g>
+    <g fill="#d9f7fb" stroke="#8fd9ea" stroke-width="7">
+      <g transform="translate(40 872) scale(1.25)"><path class="cloud" style="--x: -420px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(150 890) scale(0.9)"><path class="cloud" style="--x: -250px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(840 890) scale(0.9)"><path class="cloud" style="--x: 250px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(960 872) scale(1.3)"><path class="cloud" style="--x: 430px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+    </g>
+    <g class="crown">
+      <path fill="#4db9ee" stroke="#0c2350" stroke-width="9" d="M-200 930C-137 915 -249 888 -260 886A16 16 0 1 1 -228 886C-239 888 -96 892 -65 900C-34 866 -141 814 -155 785A20 20 0 1 1 -114 785C-128 814 -5 844 30 870C65 855 -18 846 -31 828A18 18 0 1 1 6 828C-7 846 94 855 125 870C156 810 89 720 71 656A26 26 0 1 1 124 656C105 720 187 776 228 825C268 799 231 783 215 742A22 22 0 1 1 260 742C244 783 301 799 338 825C374 754 357 657 335 571A31 31 0 1 1 396 571C375 657 406 720 445 780C484 742 492 720 474 656A26 26 0 1 1 526 656C508 720 518 742 560 780C602 715 637 643 615 551A31 31 0 1 1 678 551C656 643 636 745 672 820C709 792 768 776 752 733A23 23 0 1 1 797 733C781 776 742 792 780 820C818 768 900 706 881 637A27 27 0 1 1 936 637C917 706 849 801 882 865C916 849 1019 839 1006 819A19 19 0 1 1 1043 819C1030 839 945 849 980 865C1015 836 1140 804 1126 771A21 21 0 1 1 1168 771C1153 804 1044 859 1075 895C1106 886 1252 881 1240 876A16 16 0 1 1 1273 876C1261 881 1144 912 1200 930Z"/>
+      <path fill="#a5f2f4" d="M-74 930C-22 919 -114 899 -123 898A12 12 0 1 1 -98 898C-107 899 11 902 37 908C63 883 -25 844 -35 823A15 15 0 1 1 -5 823C-16 844 86 866 115 885C143 874 76 868 66 855A14 14 0 1 1 94 855C84 868 167 874 193 885C218 841 164 774 151 726A19 19 0 1 1 189 726C176 774 244 816 277 852C310 833 280 821 269 790A16 16 0 1 1 301 790C290 821 337 833 367 852C397 799 384 727 369 662A21 21 0 1 1 411 662C396 727 423 774 455 819C486 791 494 774 481 726A19 19 0 1 1 519 726C506 774 515 791 549 819C584 770 613 717 598 647A22 22 0 1 1 642 647C627 717 611 793 641 848C672 828 720 816 708 783A17 17 0 1 1 742 783C730 816 698 828 730 848C761 809 829 764 816 712A19 19 0 1 1 855 712C841 764 786 834 814 882C841 870 926 862 916 848A14 14 0 1 1 944 848C934 862 865 870 894 882C922 860 1026 836 1015 812A16 16 0 1 1 1046 812C1035 836 946 877 972 904C997 898 1116 894 1108 891A13 13 0 1 1 1133 891C1124 894 1028 917 1074 930Z"/>
+    </g>
+    <g stroke="#0c2350" stroke-width="7">
+      <g transform="translate(221 900)"><g class="across" style="--x: -620px"><g class="up" style="--y: -330px"><path fill="#6bdcee" d="M0 -40C20 -12 27 2 24 16C18 34 -18 34 -24 16C-27 2 -20 -12 0 -40Z"/></g></g></g>
+      <g transform="translate(275 900)"><g class="across" style="--x: -500px"><g class="up" style="--y: -520px"><circle fill="#e9feff" stroke-width="6" r="13"/></g></g></g>
+      <g transform="translate(329 900)"><g class="across" style="--x: -380px"><g class="up" style="--y: -300px"><path fill="#4db9ee" d="M0 -40C20 -12 27 2 24 16C18 34 -18 34 -24 16C-27 2 -20 -12 0 -40Z"/></g></g></g>
+      <g transform="translate(378 900)"><g class="across" style="--x: -270px"><g class="up" style="--y: -640px"><path fill="#6bdcee" d="M0 -40C20 -12 27 2 24 16C18 34 -18 34 -24 16C-27 2 -20 -12 0 -40Z"/></g></g></g>
+      <g transform="translate(442 900)"><g class="across" style="--x: -130px"><g class="up" style="--y: -480px"><circle fill="#e9feff" stroke-width="6" r="13"/></g></g></g>
+      <g transform="translate(554 900)"><g class="across" style="--x: 120px"><g class="up" style="--y: -560px"><path fill="#4db9ee" d="M0 -40C20 -12 27 2 24 16C18 34 -18 34 -24 16C-27 2 -20 -12 0 -40Z"/></g></g></g>
+      <g transform="translate(617 900)"><g class="across" style="--x: 260px"><g class="up" style="--y: -690px"><path fill="#6bdcee" d="M0 -40C20 -12 27 2 24 16C18 34 -18 34 -24 16C-27 2 -20 -12 0 -40Z"/></g></g></g>
+      <g transform="translate(676 900)"><g class="across" style="--x: 390px"><g class="up" style="--y: -340px"><circle fill="#e9feff" stroke-width="6" r="13"/></g></g></g>
+      <g transform="translate(730 900)"><g class="across" style="--x: 510px"><g class="up" style="--y: -540px"><path fill="#4db9ee" d="M0 -40C20 -12 27 2 24 16C18 34 -18 34 -24 16C-27 2 -20 -12 0 -40Z"/></g></g></g>
+      <g transform="translate(788 900)"><g class="across" style="--x: 640px"><g class="up" style="--y: -310px"><path fill="#6bdcee" d="M0 -40C20 -12 27 2 24 16C18 34 -18 34 -24 16C-27 2 -20 -12 0 -40Z"/></g></g></g>
+    </g>
+  </g>
+</svg>

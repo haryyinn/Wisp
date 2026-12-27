@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="landing" viewBox="0 -60 960 1020" data-type="grass" stroke-linecap="round" stroke-linejoin="round" opacity="0">
+  <!-- A soft burst of grass, leaves and pollen, where Tumbri and its later stages land. ../../style.css moves the parts, and fall.py says how big they are -->
+  <path class="streaks" fill="none" stroke="#d6f7a3" stroke-width="12" d="M150 -170V190M300 -400V-60M520 -470V-190M690 -400V-90M850 -260V60"/>
+  <g class="reach">
+    <g fill="none" stroke="#d6f7a3" stroke-width="16"><ellipse class="ring" cx="500" cy="926" rx="760" ry="30"/><ellipse class="ring" cx="500" cy="926" rx="560" ry="20"/></g>
+    <g fill="#eef6c4" stroke="#c9dc84" stroke-width="7">
+      <g transform="translate(40 872) scale(1.25)"><path class="cloud" style="--x: -420px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(150 890) scale(0.9)"><path class="cloud" style="--x: -250px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(840 890) scale(0.9)"><path class="cloud" style="--x: 250px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+      <g transform="translate(960 872) scale(1.3)"><path class="cloud" style="--x: 430px" d="M-60 40C-120 40 -132 -30 -76 -46C-68 -104 24 -110 42 -60C104 -68 120 18 62 38C32 62 -30 66 -60 40Z"/></g>
+    </g>
+    <g class="crown">
+      <path fill="#a6cd2c" stroke="#12231f" stroke-width="7" d="M-200 930L-244 870L-65 905L-134 765L30 880L-12 810L125 880L97 630L228 842L238 720L338 842L366 540L445 804L500 630L560 804L646 520L672 838L774 710L780 838L909 610L882 875L1025 800L980 875L1147 750L1075 901L1256 860L1200 930Z"/>
+      <path fill="#e3f27a" d="M-60 930L-95 887L48 912L-8 812L124 894L90 844L200 894L178 715L282 867L290 780L370 867L393 651L456 840L500 715L548 840L617 637L638 864L720 773L724 864L827 701L806 891L920 837L884 891L1017 801L960 909L1105 880L1060 930Z"/>
+    </g>
+    <g stroke="#12231f" stroke-width="7">
+      <g transform="translate(221 900)"><g class="across" style="--x: -620px"><g class="up" style="--y: -330px"><path fill="#a6cd2c" d="M-33 16C-27 -10 3 -24 33 -16C29 12 -1 32 -33 16Z"/></g></g></g>
+      <g transform="translate(275 900)"><g class="across" style="--x: -500px"><g class="up" style="--y: -520px"><circle fill="#ffe27a" stroke-width="5" r="11"/></g></g></g>
+      <g transform="translate(329 900)"><g class="across" style="--x: -380px"><g class="up" style="--y: -300px"><path fill="#7fae22" d="M-33 16C-27 -10 3 -24 33 -16C29 12 -1 32 -33 16Z"/></g></g></g>
+      <g transform="translate(378 900)"><g class="across" style="--x: -270px"><g class="up" style="--y: -640px"><path fill="#a6cd2c" d="M-33 16C-27 -10 3 -24 33 -16C29 12 -1 32 -33 16Z"/></g></g></g>
+      <g transform="translate(442 900)"><g class="across" style="--x: -130px"><g class="up" style="--y: -480px"><circle fill="#ffe27a" stroke-width="5" r="11"/></g></g></g>
+      <g transform="translate(554 900)"><g class="across" style="--x: 120px"><g class="up" style="--y: -560px"><path fill="#7fae22" d="M-33 16C-27 -10 3 -24 33 -16C29 12 -1 32 -33 16Z"/></g></g></g>
+      <g transform="translate(617 900)"><g class="across" style="--x: 260px"><g class="up" style="--y: -690px"><path fill="#a6cd2c" d="M-33 16C-27 -10 3 -24 33 -16C29 12 -1 32 -33 16Z"/></g></g></g>
+      <g transform="translate(676 900)"><g class="across" style="--x: 390px"><g class="up" style="--y: -340px"><circle fill="#ffe27a" stroke-width="5" r="11"/></g></g></g>
+      <g transform="translate(730 900)"><g class="across" style="--x: 510px"><g class="up" style="--y: -540px"><path fill="#7fae22" d="M-33 16C-27 -10 3 -24 33 -16C29 12 -1 32 -33 16Z"/></g></g></g>
+      <g transform="translate(788 900)"><g class="across" style="--x: 640px"><g class="up" style="--y: -310px"><path fill="#a6cd2c" d="M-33 16C-27 -10 3 -24 33 -16C29 12 -1 32 -33 16Z"/></g></g></g>
+    </g>
+  </g>
+</svg>

@@ -90,11 +90,12 @@ You need a Mac with an Apple chip (M1 or newer), macOS {OLDEST.split(".")[0]} or
 1. Drag "{NAME}" onto the Applications folder beside it.
 2. Open {NAME} from Applications. Your Mac says it cannot check the app. That is because this test version is not registered with Apple. Click Done.
 3. Open System Settings, then Privacy & Security, and scroll down to Security. Beside the line about {NAME}, click Open Anyway, and enter your Mac password.
-4. Wisp starts, and asks to download its language model (6.2 GB). You can use your Mac while it does.
+4. Wisp starts. Sign in with Google, read the terms, and click Agree and start. You do this only once.
+5. It asks to download its language model (6.2 GB). You can use your Mac while it does.
 
 Do this only if you got this file straight from the person who asked you to test Wisp. If you are not sure, ask them.
 
-To remove Wisp, use "Stop and delete" under Testing if you took part, then put {NAME} in the Trash, and also the folder Wisp in:
+To remove Wisp, use "Stop and delete" under Testing, then put {NAME} in the Trash, and also the folder Wisp in:
 ~/Library/Application Support
 (In Finder, choose Go, then Go to Folder, and paste that line.)
 """

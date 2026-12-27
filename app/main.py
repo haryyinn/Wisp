@@ -68,7 +68,7 @@ class Api:
 
     def wake(self, chat_id=None):
         """The user is about to ask something, so get the model ready."""
-        if not self._answering.locked():
+        if not self._answering.locked() and not record.locked():
             self._model.cancelled.clear()
             saved = store.messages(chat_id) if chat_id else []
             threading.Thread(target=agent.wake, args=(self._model, saved), daemon=True).start()
@@ -118,7 +118,7 @@ class Api:
 
     def listen(self, small=False):
         """The user pressed the microphone. Talking interrupts an answer, but never touches an approval card."""
-        if store.settings()["voice"] != "on" or self._doing == "waiting":
+        if store.settings()["voice"] != "on" or self._doing == "waiting" or record.locked():
             return
         self.end_talk()
         self._voice.hush()
@@ -193,7 +193,7 @@ class Api:
     def _stand_by(self):
         """Wait for "Hey Wisp", if the user wants that. Never while a card is waiting."""
         chosen = store.settings()
-        if self._window and chosen["voice"] == chosen["wake"] == "on" and self._doing != "waiting":
+        if self._window and chosen["voice"] == chosen["wake"] == "on" and self._doing != "waiting" and not record.locked():
             self._voice.wait(self._names())
 
     # ---------- Talking after "Hey Wisp": beside the creature, without a chat window ----------
@@ -271,6 +271,8 @@ class Api:
 
     def _ask(self, chat_id, text, mode, aloud, how=None):
         """Save the message and start answering. The answer arrives through receive() in app.js, and is also spoken if the user spoke."""
+        if record.locked():
+            return {"error": "Please sign in and agree to the terms first."}
         self._voice.hush()
         text = text.strip()
         if not text or mode not in THINKING_TOKENS:
@@ -456,7 +458,7 @@ class Api:
 
     def get_model(self):
         """The user pressed the button, now or before Wisp was last closed."""
-        if fetch.state()["needed"] and self._fetching.acquire(blocking=False):
+        if fetch.state()["needed"] and not record.locked() and self._fetching.acquire(blocking=False):
             threading.Thread(target=self._fetch, daemon=True).start()
 
     def _fetch(self):
@@ -502,13 +504,16 @@ class Api:
             record.join(person, ticks)
         except ValueError as problem:
             return str(problem)
-
-    def skip_test(self):
-        record.skip()
+        self._begin()
 
     def leave_test(self):
+        """Without their yes Wisp does nothing, so it closes. The next time it asks again."""
         self._person = None
         record.leave()
+        self.close_wisp()
+
+    def close_wisp(self):
+        self._sleep(aloud=False)
 
     def test_record(self):
         return record.lines()[-300:]
@@ -664,8 +669,15 @@ class Api:
     def _ready(self, window, small):
         small.events.loaded.wait(10)  # the bubble needs its finished page
         self._window, self._small = window, small
-        self._companion = Companion(window, small)
-        small.run_js("fitBubble()")
+        if not record.locked():
+            self._begin()
+
+    def _begin(self):
+        """The creature, "Hey Wisp" and what Wisp does by itself. In a copy made for a test, only after the tester agreed."""
+        if self._companion or not self._window:
+            return
+        self._companion = Companion(self._window, self._small)
+        self._small.run_js("fitBubble()")
         if not self._companion.chosen:
             self._send_to_page("choose")
         self._stand_by()
@@ -744,7 +756,7 @@ def main():
     _only_our_pages()
     api = Api()
     window = webview.create_window(
-        "Wisp", PAGE.as_uri(), js_api=api, width=1040, height=720, min_size=(680, 460), text_select=True, hidden=_just_logged_in()
+        "Wisp", PAGE.as_uri(), js_api=api, width=1040, height=720, min_size=(680, 460), text_select=True, hidden=_just_logged_in() and not record.locked()
     )
     window.events.loaded += lambda: AppHelper.callAfter(_show_logo)
     small = webview.create_window("Small chat", PAGE.as_uri() + "#small", js_api=api, hidden=True, text_select=True)

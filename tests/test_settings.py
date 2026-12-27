@@ -12,6 +12,8 @@ import main
 import safety
 import store
 
+main.record.LOCK = Path("not a copy made for testers")  # that one refuses everything until someone signs in: see test_testing.py
+
 USUAL = {"call_me": "", "my_name": "", "tone": "friend", "extra": ""}
 
 

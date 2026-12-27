@@ -531,20 +531,22 @@ find("close-settings").onclick = () => find("settings").close();
 
 // ---------- The first time ----------
 
-// Getting the model, then choosing a character, then taking part in the test. One screen at a time.
+// In a copy made for a test, signing in and agreeing to the terms. Then getting the model and choosing a character. One screen at a time.
 async function firstSteps() {
   if (small) return;
-  const [model, { creature }, { available, undecided }, ready] = await Promise.all([api.model_state(), api.settings(), api.testing(), api.companion()]);
-  find("testing-button").hidden = !available;
+  const [model, { creature }, test, ready] = await Promise.all([api.model_state(), api.settings(), api.testing(), api.companion()]);
+  locked = test.locked;
+  if (locked) { if (!find("testing").open) showTesting(); return; }
+  find("testing-button").hidden = !test.available;
   find("model-button").hidden = !model.needed || Boolean(fetching) || model.begun;
   if (model.needed && model.begun) api.get_model(); // the user said yes before Wisp was closed
   if (document.querySelector("dialog[open]")) return;
   if (model.needed && !model.begun && !askedForModel) showModel(model);
-  else if (!creature) { if (ready) find("settings-button").click(); }
-  else if (available && undecided && !testing) showTesting();
+  else if (!creature && ready) find("settings-button").click();
 }
 
 let askedForModel = false;
+let locked = false; // until this tester signed in and agreed. Python does nothing before that either
 
 function showModel({ size, free, fits }) {
   askedForModel = true;
@@ -629,18 +631,27 @@ find("join").onsubmit = async (event) => {
   const form = find("join");
   const ticks = Object.fromEntries(Object.keys(testing.asked).map((name) => [name, form.elements[name].checked]));
   const problem = await api.join_test(ticks, form.elements.name.value, form.elements.email.value);
-  if (problem) find("join-problem").textContent = problem;
-  else showTesting();
+  if (problem) {
+    find("join-problem").textContent = problem;
+    find("testing").scrollTop = problem.includes("boxes") ? find("testing").scrollHeight : 0; // to what is missing
+  } else {
+    locked = false;
+    find("testing").close();
+    firstSteps();
+  }
 };
-find("skip-test").onclick = async () => { await api.skip_test(); find("testing").close(); };
-find("testing").onclose = () => api.cancel_sign_in();
+find("close-wisp").onclick = () => api.close_wisp();
+find("testing").oncancel = (event) => { if (locked) event.preventDefault(); };
+find("testing").onclose = () => {
+  api.cancel_sign_in();
+  if (locked) showTesting();
+};
 find("close-testing").onclick = () => find("testing").close();
 find("save-test").onclick = async () => { find("saved-file").textContent = await api.save_test_file(); };
 find("leave-test").onblur = () => { find("leave-test").textContent = "Stop and delete"; };
 find("leave-test").onclick = async () => {
-  if (find("leave-test").textContent !== "Sure?") { find("leave-test").textContent = "Sure?"; return find("leave-test").focus(); }
-  await api.leave_test();
-  find("testing").close();
+  if (find("leave-test").textContent === "Stop and delete") { find("leave-test").textContent = "Delete it and close Wisp?"; return find("leave-test").focus(); }
+  api.leave_test();
 };
 
 // Mistakes in this page are worth knowing too.
@@ -711,6 +722,7 @@ document.querySelectorAll(".example").forEach((button) => {
   button.onclick = () => send(button.textContent);
 });
 document.onkeydown = (event) => {
+  if (locked) return;
   if (event.metaKey && event.key === "n") { event.preventDefault(); showChat(null); }
   if (event.metaKey && event.key === "f") { event.preventDefault(); find("search").focus(); }
   if (event.metaKey && event.key === "," && !small) { event.preventDefault(); find("settings-button").click(); }

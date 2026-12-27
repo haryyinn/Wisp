@@ -1,6 +1,6 @@
 # Wisp: Product Requirements Document
 
-Version 3.0 · 27 December 2026 · Status: milestones 3, 4 and 5 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
+Version 3.1 · 27 December 2026 · Status: milestones 3, 4 and 5 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
 
 It was called Thalapathy until 26 December 2026.
 
@@ -237,7 +237,7 @@ Wisp can start when you log in (off until you switch it on in Settings) and keep
 
 **J. Testing with other people** (built 27 December, asked for by the user)
 
-- Only copies with `testing/lock.pem` ask. The screen names what is kept, what is left out and who gets it. Nothing is ticked beforehand. Being 18 and keeping the record are needed; use for training is a separate, free choice. "No thanks" leaves Wisp working as before.
+- Only copies with `testing/lock.pem` ask. The screen names what is kept, what is left out and who gets it. Nothing is ticked beforehand. Being 18 and keeping the record are needed; use for training is a separate, free choice. Until the user has signed in and agreed, Wisp does nothing at all; Python refuses it, not only the screen. Stopping deletes the record and closes Wisp.
 - Testers sign in with Google in their own browser. Wisp learns their name and address, and keeps no key to the account.
 - The record is one line for each task: what was asked, the tools with their results, the answer, the outcome, the reason, the seconds, and the time spent waiting for a click. The tester's own yes or no counts more than Wisp's view. A task that never ended shows that Wisp crashed.
 - Nothing is uploaded. The tester saves a file that only the key of whoever runs the test can open, and sends it.
@@ -316,7 +316,7 @@ The main risk is the model running something harmful, by mistake or because a fi
 | Voice | Runs in its own process, which the macOS sandbox keeps off the internet and stops from saving files. Sound is kept in memory only until it is written down. The microphone is off while a card is showing, and nothing said can answer a card |
 | Model server | Reachable only from this Mac, protected by a random key made at each launch |
 | Wisp's windows | A page in them can use everything Wisp can do, so they open only Wisp's own pages. A dropped file or link is refused |
-| Test record | Kept only after a click on "Take part", readable only by that Mac user, and locked before it is saved for sending (AES-256, RSA-3072). What came from files, mail, notes, calendar, chats or the screen is left out |
+| Test record | Kept only after signing in and a click on "Agree and start", readable only by that Mac user, and locked before it is saved for sending (AES-256, RSA-3072). What came from files, mail, notes, calendar, chats or the screen is left out |
 | Google sign-in | In the browser, with PKCE and a one-time answer that only this Mac can receive. Another program's answer is ignored |
 | Files from testers | Read as plain text. They cannot run anything, also not as a formula in a spreadsheet |
 | Log | Every action is recorded with its time, the decision and the result |
@@ -389,13 +389,14 @@ Three names need changing before the app is shared, because Pokémon already has
 - **Choice:** the first launch asks which creature you want. Settings changes it at any time. It keeps its size, place and current status.
 - **Status:** asleep, waking up, ready, thinking, writing, working, waiting for you. Each has its own face and glow, and always reflects what the assistant is really doing.
 - **Size:** 80 to 420 points tall, with four presets. It never stretches.
-- **Place:** drag it anywhere. It is remembered, and it cannot be lost off the edge of a screen.
+- **Place:** it always stands at the bottom of the screen, on top of the Dock if that is there. Drag it anywhere and let go, and it falls. Its place is remembered, and it cannot be lost off the edge of a screen.
+- **Falling and landing:** the height gives the speed, and the speed gives everything else: how flat it is squashed, how high it bounces, how long it takes to recover, and how much flies up. Leaves and pollen for the forest family, flames, sparks and smoke for fire, a splash with drops and ripples for water. Below about 12% of the screen's height the landing is gentle, above 40% it is heavy, and every height in between has its own. Later stages fall a little faster, are squashed more and bounce less. It also comes in this way at the start. With reduced motion, or while an approval card waits, it is put down at once.
 - **Clicks:** click to open or close the small chat, double-click for the full window, right-click for a menu. Empty space around it lets clicks through, and clicking it does not pull you out of the app you are using.
 - **Speech bubble:** opens over the creature's head with its tail pointing at it, or below its feet near the top of the screen. It grows with the conversation up to 480 points, follows the creature when dragged, and opens even over a full-screen app. It shows the same chats and answers as the full window, live. Think mode, folders and Settings are in the full window only.
 - **Own movements:** Tumbri's lantern nods and leaves fall while it works, Pyrel's tail flickers and gives off embers, and Aqualin's tail swishes and gives off bubbles.
 - **Touch:** it looks up when the pointer is on it. Stroking it up and down is petting. Clicked while asleep, Tumbri leaps and shakes off leaves, Pyrel is covered in soot and wipes its face with a paw, and Aqualin slips, slides on its own water and shakes off the drops.
-- **Calm:** it stays where you put it. It breathes and blinks in a few drawn steps, then rests, which takes about 3% of one processor core, or 12% while it is busy. Reduced motion is respected.
-- **Berries:** a berry sits in the menu bar. Drag it onto the desktop and let go to throw it, or click it to toss one. The creature looks, turns, crouches while leaves, flames or water gather round it, travels to where the berry landed inside them, bursts out, catches it, lands, eats it and is happy, in about 5 seconds. Tumbri travels in a whirl of leaves, Pyrel in flames and Aqualin on a wave. Playing never loads the model, never hides its real status for good, and stops the moment an approval card appears.
+- **Calm:** it stays where it landed. It breathes and blinks in a few drawn steps, then rests, which takes about 3% of one processor core, or 12% while it is busy. Reduced motion is respected.
+- **Berries:** a berry sits in the menu bar. Drag it onto the desktop and let go to throw it, or click it to toss one. The creature looks, turns, crouches while leaves, flames or water gather round it, travels along the ground to where the berry landed inside them, bursts out, catches it, lands, eats it and is happy, in about 5 seconds. Tumbri travels in a whirl of leaves, Pyrel in flames and Aqualin on a wave. Playing never loads the model, never hides its real status for good, and stops the moment an approval card appears.
 - **Safety:** it receives one word at a time and nothing else. Its page runs no scripts of its own and cannot call the app, so it cannot approve actions, read chats or touch files. While an approval card is showing it moves behind the chat window, and the bubble always sits above it, so it can never cover the card. A card can appear in both windows; only a click on its button approves, and only the first click counts.
 - **Separate:** if the creature fails, the chat carries on.
 
@@ -466,6 +467,7 @@ wisp/
 │   ├── store.py       reads and writes the database
 │   ├── companion.py   the creature's window, mouse, position and size
 │   ├── berry.py       the berry in the menu bar and its flight
+│   ├── fall.py        the physics of falling and landing
 │   ├── travel.py      the short-lived window for the creature's journey to a berry
 │   └── ui/            index.html, style.css, app.js, format.js (text and maths)
 │       └── companion/ style.css (all movement), characters/ (one drawing per stage)
