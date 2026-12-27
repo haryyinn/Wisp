@@ -4,6 +4,7 @@ A copy made for a test does nothing at all before that.
 It is one file on the tester's own Mac, with one line for each task. Nothing is ever sent from here: the tester saves a locked copy and
 sends it themself, and only whoever runs the test can open that copy, with read_records.py."""
 
+import hashlib
 import json
 import os
 import platform
@@ -74,13 +75,12 @@ _writing = threading.Lock()
 def state():
     """Everything the page shows. Nothing is kept unless the test is set up and the tester said yes."""
     told = {title: [_named(line) for line in lines] for title, lines in TOLD.items()}
-    answer = _answer()
-    joined = isinstance(answer, dict)
-    return {"available": LOCK.exists(), "locked": locked(), "joined": joined, "person": answer["person"] if joined else None, "told": told, "asked": {name: _named(line) for name, line in ASKED.items()}}
+    joined = _agreed()
+    return {"available": LOCK.exists(), "locked": locked(), "joined": joined, "person": _answer()["person"] if joined else None, "told": told, "asked": {name: _named(line) for name, line in ASKED.items()}}
 
 
 def on():
-    return LOCK.exists() and isinstance(_answer(), dict)
+    return LOCK.exists() and _agreed()
 
 
 def locked():
@@ -93,13 +93,25 @@ def join(person, ticks):
     if any(ticks.get(name) is not True for name in ("adult", "record")):
         raise ValueError("Please tick the first two boxes to start.")
     agreed = {name: _named(line) if ticks.get(name) is True else "no" for name, line in ASKED.items()}
-    _save({"tester": secrets.token_hex(6), "person": person, "agreed": agreed, "when": _now()})
+    before = _answer()
+    tester = before["tester"] if isinstance(before, dict) and before["person"]["email"] == person["email"] else secrets.token_hex(6)
+    _save({"tester": tester, "person": person, "agreed": agreed, "terms": _terms(), "when": _now()})
 
 
 def leave():
     """Stop, and delete everything that was written down."""
     _file().unlink(missing_ok=True)
     _save("no")
+
+
+def _terms():
+    """A short mark of the exact words on the screen. When they change, an earlier yes no longer counts and Wisp asks again."""
+    return hashlib.sha256(json.dumps([TOLD, ASKED]).encode()).hexdigest()[:12]
+
+
+def _agreed():
+    answer = _answer()
+    return isinstance(answer, dict) and answer.get("terms") == _terms()
 
 
 def _answer():

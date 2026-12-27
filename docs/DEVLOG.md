@@ -14,6 +14,7 @@ Boards: [one](landing-board.webp), [two](landing-board-2.webp).
 - `characters/*/landing.svg` (new): what flies up, one file for each family.
 - `berry.py`: a berry now comes to rest on the ground, because the creature stays there.
 - `record.py`, `main.py`, the page: a copy made for a test does nothing until its user signs in and agrees. Python refuses it, not only the screen: no question, microphone, "Hey Wisp", model, routine or creature. "No thanks" became "Close Wisp", and "Stop and delete" closes Wisp too, because it may not run without a yes.
+- A yes counts only for the exact words that were on the screen. When the terms change, Wisp asks again and keeps the record.
 - The terms now also say what Wisp may do on the Mac, and that Claude may be used to read the files that testers send.
 
 | Where the request and the project did not fit | What was done |

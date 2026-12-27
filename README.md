@@ -86,7 +86,7 @@ uv run python app/main.py
 
 ## Test it with other people
 
-People you invite can help find problems. In the copy they get, nothing works until they sign in, tick the boxes and click **Agree and start**. They do this once. Your own Wisp asks you too, as soon as the lock below exists. If you got Wisp from GitHub, you never see any of this.
+People you invite can help find problems. In the copy they get, nothing works until they sign in, tick the boxes and click **Agree and start**. They do this once, and again only if you change the terms. Your own Wisp asks you too, as soon as the lock below exists. If you got Wisp from GitHub, you never see any of this.
 
 **What it keeps:** what they asked, what Wisp did with which tools, the answer, whether it worked, why not, how many seconds it took, and faults in the microphone or the window. Under each answer they can say whether it really worked. It is one file on their Mac, `data/test-record.jsonl`, with one line for each task.
 

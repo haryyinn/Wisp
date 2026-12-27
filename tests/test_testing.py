@@ -141,6 +141,23 @@ class Consent(Practice):
         creature.assert_called_once()
         self.assertFalse(self.api.testing()["locked"])
 
+    def test_a_yes_counts_only_for_the_terms_that_were_shown(self):
+        self.join()
+        self.ask("open Notes", ("text", "Done."))
+        first, kept = record._answer()["tester"], len(record.lines())
+        with patch.dict(record.TOLD, {"What Wisp is": ("Something new",)}):
+            self.assertEqual((record.on(), record.locked(), record.state()["joined"]), (False, True, False))
+            record.join(RAVI, YES)  # asked again, and agreed again
+            self.assertTrue(record.on())
+        self.assertTrue(record.locked())
+        self.join()
+        self.assertEqual((record._answer()["tester"], len(record.lines())), (first, kept))  # still the same tester, and nothing was lost
+        record._save({name: value for name, value in record._answer().items() if name != "terms"})  # a yes from before this was checked
+        self.assertTrue(record.locked())
+        self.join()
+        record.join({**RAVI, "email": "someone@example.com"}, YES)
+        self.assertNotEqual(record._answer()["tester"], first)
+
     def test_an_earlier_no_counts_as_not_yet(self):
         self.lock()
         store.save_setting("testing", '"no"')
