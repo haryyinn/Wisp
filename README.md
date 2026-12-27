@@ -90,7 +90,7 @@ People you invite can help find problems. Wisp asks them once, on its own screen
 
 **What it keeps:** what they asked, what Wisp did with which tools, the answer, whether it worked, why not, how many seconds it took, and faults in the microphone or the window. Under each answer they can say whether it really worked. It is one file on their Mac, `data/test-record.jsonl`, with one line for each task.
 
-**What it leaves out:** sound, and what is in their files, mail, notes, calendar, earlier chats and screen. Once Wisp has read something like that in a chat, its answers there are left out too. E-mail addresses, long numbers and passwords in what they say are hidden as far as Wisp recognises them.
+**What it leaves out:** sound, and what is in their files, mail, notes, calendar, earlier chats and screen. Answers in that chat that could repeat it are left out too. E-mail addresses, long numbers and passwords in what they say are hidden as far as Wisp recognises them.
 
 **Nothing is sent by itself.** In **Testing** (bottom left) they can read everything, save a locked file to their Desktop and send it to you, or stop and delete it all.
 

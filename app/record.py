@@ -117,7 +117,7 @@ class Task:
 
     def __init__(self, asked, how, mode="none", earlier=()):
         self.on, self.id = on(), secrets.token_hex(6)
-        self.asked, self.how, self.mode, self.chat = asked, how, mode, [*earlier]
+        self.asked, self.how, self.mode, self.chat, self.before = asked, how, mode, [*earlier], len(earlier)
         self.steps, self.text, self.first, self.waited = [], "", "none", 0
         self.began, self.last = time.monotonic(), 0
         if self.on:
@@ -146,7 +146,7 @@ class Task:
         outcome, problem = self._outcome(error, stopped)
         _write({
             "kind": "task", "id": self.id, "time": _now(), "asked": self.asked, "how": self.how, "mode": self.mode, "steps": self.steps,
-            "answer": LEFT_OUT if _read_something(self.chat) and self.text else self.text.strip(), "outcome": outcome, "problem": problem,
+            "answer": self.text.strip() if self._may_keep_the_answer() else LEFT_OUT, "outcome": outcome, "problem": problem,
             "seconds": self._seconds(), "seconds_to_first_word": self.first, "seconds_waiting_for_a_click": round(self.waited, 1), "asked_before": self._asked_before(), "version": VERSION,
         })  # fmt: skip
 
@@ -159,6 +159,19 @@ class Task:
         words = [*self.chat, {"role": "user", "content": self.asked}]
         private = _read_something(self.chat[:-1])
         return {name: LEFT_OUT if private and not tools.came_from_user(str(value), words) else value for name, value in inputs.items()} if isinstance(inputs, dict) else inputs
+
+    def _may_keep_the_answer(self):
+        """Not if this request read something private. If an earlier one did, only when other tools did this one with the user's own words,
+        and the answer has no word from what was read before. A retelling in other words cannot be recognised, so an answer without tools goes too."""
+        read = _read_something(self.chat)
+        if not read or not self.text:
+            return True
+        now = [json.loads(message["content"]) for message in self.chat[self.before :]]
+        if not now or _read_something(self.chat[self.before :]) or LEFT_OUT in json.dumps(self.steps):
+            return False
+        words = lambda *texts: {word for text in texts for word in tools.telling_words(text, None)}
+        own = words(self.asked, *(message["content"] for message in self.chat if message["role"] == "user"), *(step["result"] for step in now))
+        return not words(self.text) & words(*read) - own
 
     def _outcome(self, error, stopped):
         """How it went, as far as Wisp can tell. The tester can correct this with a click."""
@@ -193,9 +206,9 @@ def _result(piece):
 
 
 def _read_something(chat):
-    """Whether something private came into this chat, so that what follows could repeat it."""
+    """Everything private that came into this chat, because what follows could repeat it."""
     steps = [json.loads(message["content"]) for message in chat if message["role"] == "step"]
-    return any(step["tool"] in READS and _result(step) == "done" and step["result"] != tools.NOTHING_SAID for step in steps)
+    return [step["result"] for step in steps if step["tool"] in READS and _result(step) == "done" and step["result"] != tools.NOTHING_SAID]
 
 
 def _why(problem):

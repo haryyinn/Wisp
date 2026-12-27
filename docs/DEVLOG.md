@@ -21,7 +21,7 @@ The user reported a crash, and asked for a way to test Wisp with other Mac users
 - `record.py`: the consent, one line for each task, and the locked file. `signin.py`: Google sign-in as Google's rules for desktop apps want it. `read_records.py`: makes the key, opens the files, writes the tables. No new packages: the lock is macOS's own `openssl`.
 - Without `testing/lock.pem` nothing of this shows, so people who take Wisp from GitHub are never asked.
 - Nothing is uploaded. The tester saves a file and sends it.
-- What was read from files, mail, notes, the calendar, earlier chats or the screen is not recorded, and neither are answers after it. Those belong to the tester and to people who never agreed.
+- What was read from files, mail, notes, the calendar, earlier chats or the screen is not recorded, and neither are answers that could repeat it (`Task._may_keep_the_answer`). Those belong to the tester and to people who never agreed.
 - "Did it work?" has two answers: Wisp's own (did the tool succeed, was something only claimed, was it stopped, did Wisp crash) and the tester's click. The click wins.
 - "No white spaces" was read as no gaps: every field of the record is filled, with "none" where there is nothing, and the new screens have no empty areas.
 
@@ -36,9 +36,10 @@ The user reported a crash, and asked for a way to test Wisp with other Mac users
 
 ### Checked
 
-- 293 automatic tests, 35 of them new. The sign-in ran against a pretend Google on this Mac, with wrong, late, repeated and stolen answers.
+- 294 automatic tests, 36 of them new. The sign-in ran against a pretend Google on this Mac, with wrong, late, repeated and stolen answers.
 - The real page in a real, hidden window with practice data, in light and dark: first start, sign-in, missing ticks, joining, judging, faults in the page, saving, the reader, and deleting.
-- **Not checked:** the real Google (it needs an account of whoever runs the test), another Mac, a real tester's file, macOS's own question for the calendar, and the new screens inside the installed app, because Wisp was in use.
+- The installed app with the real model and practice data: the consent, a briefing by itself, the reported chat, four more requests, judging, and the reader. All six tasks worked, in 1 second in the middle and 6.4 at most.
+- **Not checked:** the real Google (it needs an account of whoever runs the test), another Mac, a real tester's file, and macOS's own question for the calendar.
 
 ## 27 December 2026 · Milestone 5: the morning briefing, routines, closing apps, mute and "go to sleep"
 

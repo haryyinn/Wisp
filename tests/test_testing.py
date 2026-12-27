@@ -219,6 +219,22 @@ class Record(Practice):
         self.assertEqual(line["answer"], record.LEFT_OUT)
         self.assertEqual(self.ask("what is 2 + 2", ("text", "It is 4."))["answer"], "It is 4.")
 
+    def test_after_reading_only_answers_that_cannot_repeat_it_are_kept(self):
+        self.ask("read my mail", step("read_mail", title="Read mail", result="Landlord: the rent of 4711 is due on Sunday 27 December", decision="not needed"), ("text", "Your rent is due."))
+        chat = store.list_chats()[0]["id"]
+        for asked, pieces, kept in (
+            ("what is 17 times 23", [step("calculate", '{"expression": "17 * 23"}', result="391", decision="not needed"), ("text", "It is 391.")], True),
+            ("remind me to buy milk", [step("add_task", '{"title": "buy milk"}', result="Added for Monday 28 December."), ("text", "Added for Monday 28 December.")], True),
+            ("why is the sky blue", [("text", "Blue light scatters most.")], False),  # nothing shows whether this is about the mail
+            ("say it simply", [("text", "You owe money soon.")], False),
+            ("open Notes", [step("open_app", '{"name": "Notes"}', result="Opened Notes."), ("text", "Opened Notes. And pay the landlord!")], False),
+            ("remind me about that", [step("add_task", '{"title": "pay 4711"}', result="Added pay 4711."), ("text", "Added pay 4711.")], False),
+        ):  # fmt: skip
+            with self.subTest(asked=asked):
+                line = self.ask(asked, *pieces, chat=chat)
+                self.assertEqual(line["answer"], pieces[-1][1] if kept else record.LEFT_OUT)
+                self.assertNotIn("4711", json.dumps(line))
+
     def test_every_tool_that_reads_something_private_is_known(self):
         names = {tool["function"]["name"] for tool in tools.DEFINITIONS}
         self.assertLessEqual(record.READS, names | {"open_apps"})  # that one is only for "what is open?"

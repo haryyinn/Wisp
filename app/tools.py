@@ -299,7 +299,7 @@ NOTHING_SAID = "Nothing about this was said in earlier chats."
 
 def recall(question, messages):
     """Look in earlier chats before the model starts, which is faster than waiting for it to ask. Returns a step or nothing."""
-    words = " ".join(_telling_words(question))
+    words = " ".join(telling_words(question))
     if not words or asked_to_open(question):
         return None
     found = _said_before(words, " ".join(" ".join(message["content"] for message in messages).split()))
@@ -339,7 +339,7 @@ def _remembered(found):
 
 def _said_before(words, known):
     """The closest matches in every chat, leaving out what is already known in this one."""
-    words = _telling_words(words)
+    words = telling_words(words)
     scores = {}
     for word in words:
         for question, strength in store.mentions(word):
@@ -362,7 +362,7 @@ def _said_before(words, known):
     return [line for _, line in sorted(chosen)]
 
 
-def _telling_words(text, most=12):
+def telling_words(text, most=12):
     """The words worth searching for."""
     words = re.split(r"[\s\0.,;:!?()\[\]{}<>\"“”'’/|*]+", text.lower())
     return [word for word in dict.fromkeys(words) if len(word) > 1 and word not in SMALL_WORDS][:most]
@@ -433,7 +433,7 @@ def _details(inputs):
 def came_from_user(text, chat):
     """Whether every word of this that matters came from the user."""
     typed = " ".join(message["content"] for message in chat if message["role"] == "user")
-    return set(_telling_words(text, None)) <= {"https", "http", "www", "com", *_telling_words(typed, None)}
+    return set(telling_words(text, None)) <= {"https", "http", "www", "com", *telling_words(typed, None)}
 
 
 def _internet_card(name, sent, chat):
