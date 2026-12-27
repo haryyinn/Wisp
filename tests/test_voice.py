@@ -184,7 +184,7 @@ class Talking(unittest.TestCase):
         self.assertEqual(self.answer(pieces), [])
 
     def test_nothing_more_is_said_after_stop(self):
-        self.api._model.cancelled.is_set.side_effect = [False, True, True]
+        self.api._model.cancelled.is_set.side_effect = [False, True, True, True]
         self.assertEqual(self.answer([("text", "First one here. Sec"), ("text", "ond one here. ")]), ["First one here."])
         self.voice.end.assert_not_called()
         self.api.stop()

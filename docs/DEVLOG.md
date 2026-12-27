@@ -2,6 +2,44 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 27 December 2026 · Getting ready for testers, and "what's on today" fixed
+
+The user reported a crash, and asked for a way to test Wisp with other Mac users: sign in with Gmail, a consent form, a record of every task with its result, time and problems, an easy way to send it, and protection against break-ins.
+
+### The crash
+
+"What's on today" ended with `'<' not supported between instances of 'NoneType' and 'int'`. The morning briefing begins a chat without a question from the user. The search in earlier chats expects a question before every answer, found none, and failed for any word the briefing had used. `store.mentions` now skips such lines. The reported chat was replayed on the old code, which gave the same error, and on the new code, which answered.
+
+| Also fixed | Change |
+|---|---|
+| "Good morning" kept saying "I can't see your calendar yet" and never asked macOS | Asking for the briefing now makes macOS ask. When the briefing comes by itself it still never does (`plans.today`) |
+| A refusal in macOS was not explained | It names the two switches in System Settings |
+| "Something went wrong" showed Python's words | It says plainly that the task is not done. Activity has the type, the file and the line |
+
+### Testing with other people
+
+- `record.py`: the consent, one line for each task, and the locked file. `signin.py`: Google sign-in as Google's rules for desktop apps want it. `read_records.py`: makes the key, opens the files, writes the tables. No new packages: the lock is macOS's own `openssl`.
+- Without `testing/lock.pem` nothing of this shows, so people who take Wisp from GitHub are never asked.
+- Nothing is uploaded. The tester saves a file and sends it.
+- What was read from files, mail, notes, the calendar, earlier chats or the screen is not recorded, and neither are answers after it. Those belong to the tester and to people who never agreed.
+- "Did it work?" has two answers: Wisp's own (did the tool succeed, was something only claimed, was it stopped, did Wisp crash) and the tester's click. The click wins.
+- "No white spaces" was read as no gaps: every field of the record is filled, with "none" where there is nothing, and the new screens have no empty areas.
+
+### Security
+
+| Found | Change |
+|---|---|
+| Wisp's windows would open any page, for example a file dropped on them, and that page could use everything Wisp can do. Shown with a practice file | Only Wisp's own pages open (`main._only_our_pages`). Six ways around it were tried and refused |
+| Files from testers could hold anything | Read as text only, with size limits. Spreadsheet formulas and screen codes are defused |
+
+`uv audit` knows no security problem in the packages. Not done: other programs under the same Mac account can still change Wisp's files. That needs a sealed, signed app, which is the installer's job.
+
+### Checked
+
+- 293 automatic tests, 35 of them new. The sign-in ran against a pretend Google on this Mac, with wrong, late, repeated and stolen answers.
+- The real page in a real, hidden window with practice data, in light and dark: first start, sign-in, missing ticks, joining, judging, faults in the page, saving, the reader, and deleting.
+- **Not checked:** the real Google (it needs an account of whoever runs the test), another Mac, a real tester's file, macOS's own question for the calendar, and the new screens inside the installed app, because Wisp was in use.
+
 ## 27 December 2026 · Milestone 5: the morning briefing, routines, closing apps, mute and "go to sleep"
 
 The user asked for milestone 5, a way to mute Wisp's voice, "go to sleep" to close the app, closing open apps on command, the right logo in the Dock, and to "fine tune the model a little".

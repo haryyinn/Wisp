@@ -11,6 +11,7 @@ import store
 import tools
 
 MAX_ROUNDS = 8
+GAVE_UP = "I stopped because this was taking too many steps. Try asking for one part at a time."
 
 # Roughly how much text fits in the model's memory, leaving room for its reply.
 MAX_BYTES = 8_500
@@ -61,7 +62,7 @@ OFFER = re.compile(r"\b(if|want|once|as soon as|tell me|would you|not|unable)\b|
 ASKS_TO_LOOK = re.compile(r"\b(can|may|shall|should|could) I (just |first |quickly )?(read|open|look|check|see)\b[^.!?]*\?", re.I)
 
 
-def _only_claimed(question, said, steps=("something",)):
+def only_claimed(question, said, steps=("something",)):
     """Whether the user asked for something and got only words: it is done, it will be, may I look first, or nothing done at all about a file they named."""
     sentences = re.split(r"(?<=[.!?])\s+|\n", said)
     claims = any(CLAIM.search(one) and not OFFER.search(one) for one in sentences)
@@ -152,13 +153,13 @@ def answer(model, saved, mode, approve, aloud=False):
             if (step["decision"] == "declined" or len(calls) == 1) and (reply := tools.quick_reply(step, question)):
                 yield "text", reply
                 return
-        if not calls and (acted or not _only_claimed(question, said, steps)):
+        if not calls and (acted or not only_claimed(question, said, steps)):
             return
         if not calls:
             yield "text", "\n\n"
         must_call = not calls or _unfinished(question, steps)  # what it said it did still has to happen
         acted = acted or not calls or any(call["name"] not in LOOKING for call in calls)
-    yield "text", "I stopped because this was taking too many steps. Try asking for one part at a time."
+    yield "text", GAVE_UP
 
 
 def wake(model, saved):

@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 import agent
 import plans
+import safety
 import store
 import tools
 
@@ -210,15 +211,24 @@ class Plans(unittest.TestCase):
             ("Remind me at 9", "I’ll add a reminder for 9."), ("Remind me at 9", "Okay, I'll remind you at 9."), ("Delete the old draft", "Sure! I'll trash the file for you."), ("Put gym in my calendar", "I have added it to your calendar."),
             ("Click on results", "I saw it. I've clicked it for you."), ("type maths here", "I typed maths."), ("press enter", "I'll press it."), ("Make total.txt with the costs in budget.csv", "I need to read `budget.csv` first. Can I read the file for ya?"),
         ):  # fmt: skip
-            self.assertTrue(agent._only_claimed(question, answer), answer)
-        self.assertTrue(agent._only_claimed("Make total.txt with the costs", "I first gotta see the costs.", []))
-        self.assertFalse(agent._only_claimed("Read notes.txt and make a summary", "It is about tea.", ["read_file"]))
-        self.assertFalse(agent._only_claimed("What is in notes.txt?", "I am not sure.", []))
+            self.assertTrue(agent.only_claimed(question, answer), answer)
+        self.assertTrue(agent.only_claimed("Make total.txt with the costs", "I first gotta see the costs.", []))
+        self.assertFalse(agent.only_claimed("Read notes.txt and make a summary", "It is about tea.", ["read_file"]))
+        self.assertFalse(agent.only_claimed("What is in notes.txt?", "I am not sure.", []))
         for question, answer in (
             ("thanks!", said), ("Did you add the reminder?", said), ("What is on my list?", "I've added milk to your list."), ("Remind me", "What for? If you tell me, I'll add a reminder."),
             ("Delete my photos", "I haven't deleted any files."), ("Write a poem", "I've put my heart in it."), ("click send", "I couldn't click it."), ("click send", "I can click it if you want."), ("Remind me at 9", "Should I add a reminder?"), ("Delete b.txt", "I will not delete files outside your folders."),
         ):  # fmt: skip
-            self.assertFalse(agent._only_claimed(question, answer), (question, answer))
+            self.assertFalse(agent.only_claimed(question, answer), (question, answer))
+
+    def test_a_briefing_makes_macos_ask_only_if_the_user_asked_for_it(self):
+        kit = MagicMock()
+        kit.authorizationStatusForEntityType_.return_value = 0
+        with patch.object(plans.objc, "lookUpClass", return_value=kit), patch.object(plans, "_open", side_effect=safety.NotAllowed("no")) as ask:
+            self.assertIn("can't see your calendar", plans.today())
+            ask.assert_not_called()
+            self.assertIn("Privacy & Security, under Calendars", plans.today(asked=True))
+            ask.assert_called()
 
     def test_a_step_the_user_asked_for_is_not_left_out(self):
         for question, tool, title, result, more in (

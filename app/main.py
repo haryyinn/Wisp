@@ -6,6 +6,7 @@ import secrets
 import subprocess
 import threading
 import time
+import traceback
 from concurrent.futures import Future
 from datetime import datetime
 from pathlib import Path
@@ -20,9 +21,11 @@ import actions
 import agent
 import apps
 import plans
+import record
 import routines
 import safety
 import shortcuts
+import signin
 import store
 import tools
 from board import Board
@@ -56,6 +59,7 @@ class Api:
         self._talking, self._talk_chat, self._talked = False, None, 0  # a conversation that began with "Hey Wisp"
         self._hearing, self._leave = False, None  # whether the microphone follows the user, and what ends Wisp after its last words
         self._offer, self._offered = None, []  # the briefing's list of unused apps that is on screen
+        self._person, self._signing_in = None, threading.Event()  # who Google says this tester is; the event ends the wait for them
 
     def status(self):
         return self._status
@@ -143,6 +147,8 @@ class Api:
             return self._leave() if event in ("said", "problem", "off") else None
         if event != "level":
             self._hearing = event == "listening"
+        if event == "problem" or (event == "heard" and not details["text"] and not self._talking and not self._continuing):
+            record.problem("microphone", details["text"] or "nothing was heard")
         if event == "called":  # someone said "Hey Wisp"
             if self._doing == "waiting":
                 return self._voice.cancel()
@@ -261,7 +267,7 @@ class Api:
         self.end_talk()
         return self._ask(chat_id, text, mode, aloud)
 
-    def _ask(self, chat_id, text, mode, aloud):
+    def _ask(self, chat_id, text, mode, aloud, how=None):
         """Save the message and start answering. The answer arrives through receive() in app.js, and is also spoken if the user spoke."""
         self._voice.hush()
         text = text.strip()
@@ -269,8 +275,9 @@ class Api:
             return {"error": "Type a message first."}
         if len(text.encode()) > agent.MAX_BYTES:
             return {"error": "That message is too long for the model. Try splitting it into parts."}
-        wish = shortcuts.about_wisp(text)
+        wish, how = shortcuts.about_wisp(text), how or ("spoken" if aloud is True else "typed")
         if wish == "sleep":
+            record.Task(text, how, mode).end(done="Good night!")
             self._sleep(aloud)
             return {"chat_id": chat_id}
         if wish in ("mute", "unmute"):
@@ -284,20 +291,30 @@ class Api:
             self._now("thinking")
             if self._talking:
                 self._send_to_page("asked", chat_id=chat_id)
-            threading.Thread(target=self._answer, args=(chat_id, mode, aloud is True, wish == "briefing"), daemon=True).start()
+            threading.Thread(target=self._answer, args=(chat_id, mode, aloud is True, wish == "briefing" and "asked", how), daemon=True).start()
         except Exception:
             self._now(None)
             self._answering.release()
             raise
         return {"chat_id": chat_id}
 
-    def _answer(self, chat_id, mode, aloud, briefing=False):
-        text, error = "", None
+    def _answer(self, chat_id, mode, aloud, briefing=False, how="by itself"):
+        text, error, details, task = "", None, None, None
+
+        def approve(card):
+            asked = time.monotonic()
+            agreed = self._approve(chat_id, card, reader)
+            task.waited += time.monotonic() - asked
+            return agreed
+
         reader = self._reader() if aloud else None
         if reader:
             self._voice.warm()
         try:
-            for kind, piece in self._briefing() if briefing else agent.answer(self._model, store.messages(chat_id), mode, lambda card: self._approve(chat_id, card, reader), aloud):
+            saved = store.messages(chat_id)
+            task = record.Task(saved[-1]["content"] if saved else "(the morning briefing)", how, mode, saved[:-1])
+            for kind, piece in self._briefing(asked=briefing == "asked") if briefing else agent.answer(self._model, saved, mode, approve, aloud):
+                task.saw(kind, piece)
                 if reader and not self._model.cancelled.is_set():
                     reader.add(piece) if kind == "text" else reader.finish()
                 self._now("writing" if kind == "text" else "thinking")
@@ -319,8 +336,13 @@ class Api:
         except ModelError as problem:
             error = str(problem)
         except Exception as problem:
-            error = f"Something went wrong: {problem}"
+            place = traceback.extract_tb(problem.__traceback__)[-1]
+            error = "Something went wrong inside Wisp, so this is not done. Please try again. Activity shows what it was."
+            details = f"{type(problem).__name__} in {Path(place.filename).name}, line {place.lineno}: {problem}"
+            store.log("Something went wrong", "", "failed", details)
         finally:
+            if task:
+                task.end(details or error, self._model.cancelled.is_set())
             if text:
                 store.add_message(chat_id, "assistant", text)
             self._now(None)
@@ -330,7 +352,7 @@ class Api:
         if reader and not self._model.cancelled.is_set():
             reader.add(f"\n{error or ''}\n")
             self._voice.end()
-        self._send_to_page("done", chat_id=chat_id, error=error)
+        self._send_to_page("done", chat_id=chat_id, error=error, task=task.id if task and task.on and how != "by itself" else None)
         if briefing and self._offered:
             self._offer = secrets.token_hex(8)
             self._send_to_page("offer", chat_id=chat_id, piece={"id": self._offer, "apps": self._offered})
@@ -368,7 +390,7 @@ class Api:
         if self._answering.locked() or self._talking or self._hearing or not self._companion or not self._companion.chosen:
             return
         if what := routines.due(now):
-            self._show_beside(lambda: self._ask(None, what, "talk", aloud=True).get("chat_id"))
+            self._show_beside(lambda: self._ask(None, what, "talk", aloud=True, how="by itself").get("chat_id"))
         elif routines.briefing_due(now) and _someone_is_here() and self._answering.acquire(blocking=False):
             chat_id = store.new_chat(f"Briefing for {now:%A %-d %B}")
             self._now("thinking")
@@ -383,13 +405,13 @@ class Api:
         elif chat_id:
             self._show_chat(chat_id)
 
-    def _briefing(self):
+    def _briefing(self, asked):
         now = datetime.now()
         store.save_setting("briefed", f"{now:%Y-%m-%d}")
         unused = apps.unused(OFFER_AFTER)
         self._offered = [{"name": app.localizedName(), "since": f"{last:%A %-d %B}"} for app, last in unused]
-        today = plans.today()
-        if today is not None:
+        today = plans.today(asked)
+        if not isinstance(today, str):
             title, result = plans.agenda("today")
             yield "step", {"tool": "agenda", "arguments": json.dumps({"when": "today"}), "files": [], "decision": "not needed", "title": title, "result": result}
         yield "text", routines.briefing(now, store.settings()["call_me"], today, unused)
@@ -424,6 +446,68 @@ class Api:
 
     def activity(self):
         return store.activity()
+
+    # ---------- Taking part in the test ----------
+
+    def testing(self):
+        return {**record.state(), "google": signin.ready()}
+
+    def sign_in(self):
+        """The user pressed the button. Google's page opens in their browser. Returns who they are, or a problem to show."""
+        self._signing_in.clear()
+        try:
+            self._person = signin.sign_in(self._signing_in)
+        except ValueError as problem:
+            return {"error": str(problem)}
+        finally:
+            self._window.show()
+        return self._person
+
+    def cancel_sign_in(self):
+        self._signing_in.set()
+
+    def join_test(self, ticks, name="", email=""):
+        """The user ticked the boxes and pressed the button. Returns a problem to show, or nothing. Who they are comes from Google, not from the page."""
+        person = self._person
+        if not signin.ready():  # a copy without Google's details: the address is typed, and marked as not checked
+            name, email = " ".join(str(name).split())[:80], "".join(str(email).split())[:120]
+            person = {"name": name, "email": email, "checked_by": "nobody"} if name and re.fullmatch(r"[^@]+@[^@]+\.[^@.]+", email) else None
+        if not person:
+            return "Please sign in with Google first." if signin.ready() else "Please type your name and e-mail address first."
+        try:
+            record.join(person, ticks)
+        except ValueError as problem:
+            return str(problem)
+
+    def skip_test(self):
+        record.skip()
+
+    def leave_test(self):
+        self._person = None
+        record.leave()
+
+    def test_record(self):
+        return record.lines()[-300:]
+
+    def judge(self, task, worked, note=""):
+        record.judge(task, worked, note)
+
+    def page_problem(self, what):
+        record.problem("window", what)
+
+    def save_test_file(self):
+        """The user chooses where. Returns what to show."""
+        name = re.sub(r"\W+", "-", record.state()["person"]["name"]).strip("-") or "tester"
+        chosen = self._window.create_file_dialog(webview.FileDialog.SAVE, directory=str(Path.home() / "Desktop"), save_filename=f"Wisp-{name}-{datetime.now():%Y-%m-%d}.wisp")
+        if not chosen:
+            return ""
+        target = Path(chosen if isinstance(chosen, str) else chosen[0])
+        try:
+            record.save(target)
+        except (ValueError, OSError) as problem:
+            return str(problem) if isinstance(problem, ValueError) else "The file could not be saved there."
+        subprocess.run(["open", "-R", str(target)], capture_output=True, timeout=20)
+        return f"Saved {target.name}. Now send it by mail, AirDrop or chat."
 
     def folders(self):
         return [str(folder) for folder in safety.folders()]
@@ -607,6 +691,21 @@ def _stay_open():
     objc.classAddMethods(BrowserView.AppDelegate, [objc.selector(applicationShouldHandleReopen_hasVisibleWindows_, signature=b"Z@:@Z")])
 
 
+def _only_our_pages():
+    """Whatever page is in a window can use everything Wisp can do. So only Wisp's own pages may open there, never a dropped link or file."""
+    from webview.platforms.cocoa import BrowserView
+
+    class OnlyOurPages(BrowserView.BrowserDelegate):
+        def webView_decidePolicyForNavigationAction_decisionHandler_(self, page, action, decide):
+            address = action.request().URL()
+            if address.isFileURL() and Path(address.path()).resolve().parent == PAGE.parent:
+                objc.super(OnlyOurPages, self).webView_decidePolicyForNavigationAction_decisionHandler_(page, action, decide)
+            else:
+                decide(0)
+
+    BrowserView.BrowserDelegate = OnlyOurPages
+
+
 def _show_logo():
     """The Dock keeps its own copy of an app's icon, which can be an old one. So Wisp hands it the logo itself."""
     if logo := AppKit.NSBundle.mainBundle().imageForResource_("Wisp"):
@@ -615,8 +714,10 @@ def _show_logo():
 
 def main():
     store.setup()
+    record.recover()
     _use_theme()
     _stay_open()
+    _only_our_pages()
     api = Api()
     window = webview.create_window(
         "Wisp", PAGE.as_uri(), js_api=api, width=1040, height=720, min_size=(680, 460), text_select=True, hidden=_just_logged_in()

@@ -43,7 +43,7 @@ class Practice(unittest.TestCase):
             patch.object(main, "Voice"),
             patch.object(main, "_someone_is_here", lambda: True),
             patch.object(apps, "unused", lambda *_: self.unused),
-            patch.object(plans, "today", lambda: self.day),
+            patch.object(plans, "today", self.today),
             patch.object(plans, "agenda", lambda when: ("Looked at today", "Calendar: Lunch with Ravi")),
             patch.object(routines, "opens_at_login", lambda: False),
         ):
@@ -54,6 +54,10 @@ class Practice(unittest.TestCase):
         self.api._window, self.api._small, self.api._companion, self.voice = MagicMock(), MagicMock(), MagicMock(), self.api._voice
         self.api._companion.open_small.return_value = True
         self.api._model.cancelled.is_set.return_value = False
+
+    def today(self, asked=False):
+        self.asked_mac = asked
+        return self.day
 
     def finished(self):
         for _ in range(200):
@@ -79,7 +83,27 @@ class Briefing(Practice):
             "I haven't seen you use Preview or Photo Booth since Friday. Shall I close them?",
         ])  # fmt: skip
         self.assertIn("Your calendar is empty and nothing is left to do.", routines.briefing(SUNDAY, "", ([], []), []))
-        self.assertIn("can't see your calendar", routines.briefing(SUNDAY, "", None, []))
+        self.assertIn("I can't look.", routines.briefing(SUNDAY, "", "I can't look.", []))
+
+    def test_asking_about_today_works_in_a_chat_that_a_briefing_began(self):
+        """A briefing has no question before it, which once broke the search in earlier chats."""
+        with patch.object(main, "datetime", types.SimpleNamespace(now=lambda: SUNDAY)):
+            self.api._do_what_is_due(SUNDAY)
+            self.finished()
+        self.assertFalse(self.asked_mac)  # macOS must not ask for permission when nobody asked for anything
+        self.assertEqual(store.mentions("today"), [])
+        self.assertIsNone(tools.recall("whats on today", []))
+        self.api._ask(None, "good morning", "talk", aloud=False)
+        self.finished()
+        self.assertTrue(self.asked_mac)
+        self.assertEqual(len(store.mentions("morning")), 2)
+
+    def test_a_mistake_in_wisp_is_said_plainly_and_kept_in_activity(self):
+        with patch.object(main.agent, "answer", side_effect=TypeError("'<' not supported")):
+            self.api._ask(None, "whats on today", "talk", aloud=False)
+            self.finished()
+        self.assertIn("this is not done. Please try again.", self.told("done")[-1]["error"])
+        self.assertRegex(store.activity()[0]["result"], r"^TypeError in mock\.py, line \d+: '<' not supported$")
 
     def test_it_comes_once_a_day_and_not_at_night(self):
         self.api._do_what_is_due(SUNDAY.replace(hour=2))
@@ -159,7 +183,7 @@ class Routines(Practice):
 
     def test_a_wish_for_a_routine_is_never_only_talked_about(self):
         for said, wish in (("Wake me up with the weather every morning at 7.", True), ("I go to the gym every morning at 7", False), ("What do I do every Monday at 8?", False), ("Tell me every detail", False)):
-            self.assertEqual(agent._only_claimed(said, "I can't do that.", []), wish, said)
+            self.assertEqual(agent.only_claimed(said, "I can't do that.", []), wish, said)
 
     def test_a_wish_for_every_day_is_saved_and_not_done_once(self):
         asked = "Tell me the weather in Kochi daily at quarter past 7 in the morning."

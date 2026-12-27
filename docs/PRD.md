@@ -1,6 +1,6 @@
 # Wisp: Product Requirements Document
 
-Version 2.8 · 27 December 2026 · Status: milestones 3, 4 and 5 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
+Version 2.9 · 27 December 2026 · Status: milestones 3, 4 and 5 and companion phases 1 and 2 (C1, C2) built, plus memory across chats, a speech bubble, Settings, web search, access to your whole home folder, a berry to throw to the creature, and talking to it
 
 It was called Thalapathy until 26 December 2026.
 
@@ -235,6 +235,15 @@ Wisp can start when you log in (off until you switch it on in Settings) and keep
 - It never waits for "Hey Wisp" while an approval card is showing, and it ignores its own voice.
 - Cancel works at any moment. If macOS gets stuck with the microphone, the voice process ends after 3 seconds, which switches the microphone off for certain.
 
+**J. Testing with other people** (built 27 December, asked for by the user)
+
+- Only copies with `testing/lock.pem` ask. The screen names what is kept, what is left out and who gets it. Nothing is ticked beforehand. Being 18 and keeping the record are needed; use for training is a separate, free choice. "No thanks" leaves Wisp working as before.
+- Testers sign in with Google in their own browser. Wisp learns their name and address, and keeps no key to the account.
+- The record is one line for each task: what was asked, the tools with their results, the answer, the outcome, the reason, the seconds, and the time spent waiting for a click. The tester's own yes or no counts more than Wisp's view. A task that never ended shows that Wisp crashed.
+- Nothing is uploaded. The tester saves a file that only the key of whoever runs the test can open, and sends it.
+- `read_records.py` turns the files into a summary, two tables and training examples. A feedback form comes later.
+- Not built yet: an installer, so that a tester needs no Terminal. The app still runs from the project folder.
+
 ### Built-in tools
 
 | Tool | What it does | Approval |
@@ -305,11 +314,17 @@ The main risk is the model running something harmful, by mistake or because a fi
 | File contents and imported chats | Treated as information, never as instructions or approval |
 | Voice | Runs in its own process, which the macOS sandbox keeps off the internet and stops from saving files. Sound is kept in memory only until it is written down. The microphone is off while a card is showing, and nothing said can answer a card |
 | Model server | Reachable only from this Mac, protected by a random key made at each launch |
+| Wisp's windows | A page in them can use everything Wisp can do, so they open only Wisp's own pages. A dropped file or link is refused |
+| Test record | Kept only after a click on "Take part", readable only by that Mac user, and locked before it is saved for sending (AES-256, RSA-3072). What came from files, mail, notes, calendar, chats or the screen is left out |
+| Google sign-in | In the browser, with PKCE and a one-time answer that only this Mac can receive. Another program's answer is ignored |
+| Files from testers | Read as plain text. They cannot run anything, also not as a formula in a spreadsheet |
 | Log | Every action is recorded with its time, the decision and the result |
 
 **Tested today:** the macOS sandbox tool (`sandbox-exec`) blocked internet access and blocked writing outside a chosen folder on this Mac.
 
 **Known limits**
+- No app is impossible to break into. A program that already runs under your Mac account can change Wisp's files or read its data, because the app still runs from a normal folder. Sealing everything inside a signed app is part of making the installer.
+- Hiding addresses, numbers and passwords in what testers say works by pattern, so it can miss some. The consent screen says so. The consent text was not checked by a lawyer.
 - macOS will ask once for permission to control each of Mail, Calendar and Reminders. You can refuse any of them, and only that feature is lost.
 - Apple marks `sandbox-exec` as deprecated, so a future macOS could remove it. If it is missing, `run_command` switches off and does not run unprotected.
 - A sandboxed command might try to ask another app to act for it. Requests to other apps and system services are blocked, and the programs that make them (`open`, `osascript`, `launchctl`, `security` and others) cannot start. `open`, `osascript` and a copied program were tested and blocked. Scheduling tools and saved passwords are blocked by the same rules but were not attacked in a live test.
@@ -443,12 +458,16 @@ wisp/
 │   ├── safety.py      permissions, folder checks, sandbox
 │   ├── history.py     imports Claude and ChatGPT exports
 │   ├── routines.py    routines, the morning briefing, opening at login
+│   ├── record.py      for testers: consent, record and locked file
+│   ├── signin.py      for testers: sign in with Google
 │   ├── store.py       reads and writes the database
 │   ├── companion.py   the creature's window, mouse, position and size
 │   ├── berry.py       the berry in the menu bar and its flight
 │   ├── travel.py      the short-lived window for the creature's journey to a berry
 │   └── ui/            index.html, style.css, app.js, format.js (text and maths)
 │       └── companion/ style.css (all movement), characters/ (one drawing per stage)
+├── read_records.py    opens what testers send and makes the tables
+├── testing/, records/ the lock for testers, and what they sent back
 ├── tests/             checks for the safety rules and tools
 ├── models/            the model file, and the voice files
 └── data/              database and logs
@@ -497,6 +516,7 @@ Each one ends with something you can try. The next starts after you approve it.
 | V ✓ | Voice | A spoken question is answered aloud with Wi-Fi off, can be interrupted, and "yes" never approves a card |
 | 4 ✓ | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
 | 5 ✓ | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items. (Starting at login is built but not tried: that would have changed a setting of the user's Mac) |
+| T | Testing with other people | Consent, record, locked file and reader are done. Left: an installer that works on a Mac without developer tools, and one real tester's file opened on this Mac |
 | 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing |
 | 7 | Claude and ChatGPT import | A question about an old chat is answered with the right chat named; importing twice adds no duplicates |
 | 8 | Polish | Settings and error states (the app itself is done: `make_app.py`) |
@@ -542,4 +562,7 @@ None of these block milestone 0. The default is used unless you say otherwise.
 - Anthropic consumer terms, section 3: https://www.anthropic.com/legal/consumer-terms
 - OpenAI terms of use, "What you cannot do": https://openai.com/policies/terms-of-use/
 - pywebview: https://pypi.org/project/pywebview/
+- Google sign-in for desktop apps: https://developers.google.com/identity/protocols/oauth2/native-app
+- Checking who signed in: https://developers.google.com/identity/openid-connect/openid-connect
+- Who may sign in before Google has checked an app: https://support.google.com/cloud/answer/15549945
 - Mac specifications, llama.cpp build, sandbox, file search and app control support: measured on this Mac

@@ -383,7 +383,7 @@ def _needs_a_click(name, inputs, chat):
         return True
     said = [message["content"].lower() for message in chat if message["role"] == "user"][-2:]
     if name == "add_routine":  # later it counts as the user's own request, so it has to be one
-        return not _said(re.sub(r"\b(check|tell|show|give|say|remind|get|read)\b", "", inputs["what"], flags=re.I), chat)  # "check the weather" for "tell me the weather" is the same wish
+        return not came_from_user(re.sub(r"\b(check|tell|show|give|say|remind|get|read)\b", "", inputs["what"], flags=re.I), chat)  # "check the weather" for "tell me the weather" is the same wish
     if name == "close_app":
         wanted, words = inputs["names"].lower(), set(re.findall(r"\w+", " ".join(said)))
         if re.search(r"\bunused\b", wanted):
@@ -400,7 +400,7 @@ def _needs_a_click(name, inputs, chat):
         return not words or not (named(said[-1]) or named(" ".join(said)))
     private = (*WRITTEN_BY_OTHERS, "search_chats") if name == "ask_chatgpt" else WRITTEN_BY_OTHERS  # what it is told leaves this Mac
     read = any(json.loads(message["content"])["tool"] in private for message in chat if message["role"] == "step")
-    return read and name not in EASY_TO_UNDO and not _said(" ".join(_details(inputs)), chat)
+    return read and name not in EASY_TO_UNDO and not came_from_user(" ".join(_details(inputs)), chat)
 
 
 def _would_lose_text(file, chat):
@@ -430,7 +430,7 @@ def _details(inputs):
             yield str(value)
 
 
-def _said(text, chat):
+def came_from_user(text, chat):
     """Whether every word of this that matters came from the user."""
     typed = " ".join(message["content"] for message in chat if message["role"] == "user")
     return set(_telling_words(text, None)) <= {"https", "http", "www", "com", *_telling_words(typed, None)}
@@ -442,7 +442,7 @@ def _internet_card(name, sent, chat):
     steps = [json.loads(message["content"]) for message in chat if message["role"] == "step"]
     if name != "read_page":
         private = [step for step in steps if step["tool"] not in HARMLESS and step["result"] != NOTHING_SAID]
-        if not private or _said(sent, chat):
+        if not private or came_from_user(sent, chat):
             return None
         return actions.card("Search the web for this?", sent, f"These words go to {'open-meteo.com' if name == 'weather' else 'You.com'}. I have looked at your files or other chats, so check that nothing private is in them.", "Search")
     known = [file["url"] for step in steps for file in step["files"] if "url" in file] + re.findall(r"[^\s<>\"']+\.[^\s<>\"']+", typed)

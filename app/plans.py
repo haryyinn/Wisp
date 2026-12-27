@@ -75,11 +75,17 @@ def agenda(when="today"):
     return f"Looked at {name} and your tasks", "\n".join([note, f"Calendar for {name}:", *lines, "Unfinished tasks:", *tasks, *repeated])
 
 
-def today():
-    """For the briefing: today's events, and the tasks that are late, due today or in the Wisp list. Nothing if macOS does not allow it yet, because this never asks."""
+def today(asked=False):
+    """For the briefing: today's events, and the tasks that are late, due today or in the Wisp list. Or, in words, why it cannot see them.
+    macOS asks the user for permission only if the user asked for the briefing, never when it comes by itself."""
     objc.loadBundle("EventKit", {}, "/System/Library/Frameworks/EventKit.framework", scan_classes=False)
-    if any(objc.lookUpClass("EKEventStore").authorizationStatusForEntityType_(kind) != ALLOWED for kind in (EVENTS, REMINDERS)):
-        return None
+    allowed = lambda kind: objc.lookUpClass("EKEventStore").authorizationStatusForEntityType_(kind)
+    if not asked and 0 in (allowed(EVENTS), allowed(REMINDERS)):
+        return "I can't see your calendar and reminders yet. Ask me “what's on today?”, then click Allow when your Mac asks."
+    try:
+        _open(EVENTS), _open(REMINDERS)
+    except safety.NotAllowed:
+        return "Your Mac does not let me see your calendar and reminders. Switch on Wisp in System Settings, Privacy & Security, under Calendars and under Reminders."
     start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     store = _open(EVENTS)
     found = store.eventsMatchingPredicate_(store.predicateForEventsWithStartDate_endDate_calendars_(_mac(start), _mac(start + timedelta(days=1)), None)) or []

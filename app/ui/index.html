@@ -13,6 +13,7 @@
     <button id="new-chat" title="New chat (⌘N)">New chat</button>
     <input id="search" type="search" placeholder="Search chats" aria-label="Search chats" title="Search (⌘F)">
     <nav id="chats" aria-label="Saved chats"></nav>
+    <button id="testing-button" hidden>Testing</button>
     <button id="activity-button">Activity</button>
     <button id="folders-button">Folders</button>
     <button id="settings-button" title="Settings (⌘,)">Settings</button>
@@ -82,6 +83,27 @@
     <div><span></span><button id="close-activity">Done</button></div>
   </dialog>
 
+  <dialog id="testing">
+    <form id="join">
+      <h2>Help test Wisp</h2>
+      <p>Wisp is still being tested. If you take part, it keeps a record of how well it works for you. If not, Wisp works just the same and keeps no record.</p>
+      <div id="told"></div>
+      <h3>Who you are</h3>
+      <div id="with-google"><button type="button" id="google">Sign in with Google</button><p id="signed-in" role="status"></p></div>
+      <div id="by-hand"><label>Name <input name="name" maxlength="80" autocomplete="off"></label><label>E-mail <input name="email" type="email" maxlength="120" autocomplete="off"></label></div>
+      <h3>Your yes</h3>
+      <div id="asked"></div>
+      <footer><button type="button" id="skip-test">No thanks</button><p id="join-problem" role="alert"></p><button id="join-test">Take part</button></footer>
+    </form>
+    <section id="joined">
+      <h2>Testing</h2>
+      <p id="joined-as"></p>
+      <div id="test-list"></div>
+      <p id="saved-file" role="status"></p>
+      <footer><button id="leave-test">Stop and delete</button><button id="save-test">Save file to send…</button><button id="close-testing">Done</button></footer>
+    </section>
+  </dialog>
+
   <dialog id="settings">
     <h2>Settings</h2>
 
@@ -137,7 +159,7 @@
     <div class="row"><label><input type="checkbox" id="hands_free"> Keep the conversation going: listen again after each answer</label></div>
     <div class="row"><label>Voice <select id="speaker"></select></label><button type="button" id="try-voice">Hear it</button></div>
     <p>Turn "Talk back" off to mute me: my answers then stay on the screen. You can also click the loudspeaker, or say "mute" and "unmute". Say "go to sleep" to close me.</p>
-    <p>To hear "Hey Wisp", the microphone stays on while Wisp is open, and your Mac shows an orange dot. Turn that off, and it is on only while you see "Listening". What is said is checked on this Mac, never recorded to a file and never sent anywhere. Approval cards always need a click.</p>
+    <p>To hear "Hey Wisp", the microphone stays on while Wisp is open, and your Mac shows an orange dot. Turn that off, and it is on only while you see "Listening". Your voice is turned into text on this Mac, never saved as sound and never sent anywhere. Approval cards always need a click.</p>
 
     <h3>By itself</h3>
     <p id="routine-problem" role="alert"></p>

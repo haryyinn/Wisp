@@ -276,13 +276,14 @@ function drawLive() {
   drawStatus();
 }
 
-function finish({ chat_id, error }) {
+function finish({ chat_id, error, task }) {
   const ended = live;
   live = null;
   if (ended?.text) ended.writing.innerHTML = formatMessage(ended.text);
   else ended?.writing.remove();
   ended?.card?.remove();
   if (error && openChat === chat_id) notify(error);
+  if (task && ended) ended.element.append(verdict(task));
   drawStatus();
   showChats();
 }
@@ -505,7 +506,9 @@ find("settings").onclose = async () => { // closing without choosing keeps the o
   const picked = document.querySelector("[name=creature]:checked");
   if (picked) await api.change_companion("creature", picked.value);
   api.change_manner(Object.fromEntries(new FormData(find("manner"))));
-  api.change_browsing(Object.fromEntries(new FormData(find("browsing"))));
+  await api.change_browsing(Object.fromEntries(new FormData(find("browsing"))));
+  await personalise();
+  offerTesting();
 };
 document.querySelectorAll("[name=theme]").forEach((input) => { input.onchange = () => api.change_theme(input.value); });
 find("internet").onchange = (event) => api.change_internet(event.target.checked);
@@ -519,6 +522,103 @@ find("companion-height").oninput = (event) => api.change_companion("height", Num
 find("companion-height").onchange = (event) => api.change_companion("height", Number(event.target.value));
 find("manner").onsubmit = find("browsing").onsubmit = (event) => { event.preventDefault(); find("settings").close(); };
 find("close-settings").onclick = () => find("settings").close();
+
+// ---------- Taking part in the test ----------
+
+let testing; // what Python knows about it, once the screen was open
+
+// Asked once, after the character is chosen. Nothing is ticked beforehand, and only a click counts.
+async function offerTesting() {
+  const [{ creature }, { available, undecided }] = await Promise.all([api.settings(), api.testing()]);
+  find("testing-button").hidden = !available;
+  if (available && undecided && creature && !testing) showTesting();
+}
+
+async function showTesting() {
+  if (!small && !find("testing").open) find("testing").showModal();
+  testing = await api.testing();
+  find("join").hidden = testing.joined;
+  find("joined").hidden = !testing.joined;
+  if (testing.joined) return showRecord();
+  find("told").replaceChildren(...Object.entries(testing.told).flatMap(([title, lines]) => {
+    const list = document.createElement("ul");
+    list.append(...lines.map((line) => Object.assign(document.createElement("li"), { textContent: line })));
+    return [Object.assign(document.createElement("h3"), { textContent: title }), list];
+  }));
+  find("asked").replaceChildren(...Object.entries(testing.asked).map(([name, line]) => {
+    const label = document.createElement("label");
+    label.append(Object.assign(document.createElement("input"), { type: "checkbox", name }), Object.assign(document.createElement("span"), { textContent: line }));
+    return label;
+  }));
+  find("with-google").hidden = !testing.google;
+  find("by-hand").hidden = testing.google;
+  find("signed-in").textContent = find("join-problem").textContent = "";
+  find("testing").scrollTop = 0;
+}
+
+async function showRecord() {
+  const lines = await api.test_record();
+  const judged = Object.fromEntries(lines.filter(({ kind }) => kind === "verdict").map(({ id, worked }) => [id, worked]));
+  const shown = lines.filter(({ kind }) => kind !== "verdict").reverse();
+  find("joined-as").textContent = `You take part as ${testing.person.name}, ${testing.person.email}. This is what is written down, newest first. Send the file whenever you like.`;
+  find("test-list").replaceChildren(...shown.map((line) => {
+    const title = line.kind === "task" ? `${line.time.slice(0, 16).replace("T", " ")}  ${line.asked}  ·  ${line.outcome}` : `${line.time.slice(0, 16).replace("T", " ")}  Problem with the ${line.where}`;
+    const plain = Object.entries(line).map(([name, value]) => `${name.replaceAll("_", " ")}: ${typeof value === "object" ? JSON.stringify(value) : value}`);
+    const row = stepRow({ title, result: plain.join("\n"), files: [] });
+    if (line.kind === "task") row.append(judged[line.id] ? Object.assign(document.createElement("p"), { textContent: judged[line.id] === "yes" ? "You said it worked." : "You said it did not work." }) : verdict(line.id));
+    return row;
+  }));
+  if (!shown.length) find("test-list").textContent = "Nothing yet. Ask Wisp something.";
+}
+
+// Only the tester knows whether Wisp did what they meant.
+function verdict(task) {
+  const row = Object.assign(document.createElement("form"), { className: "verdict" });
+  const button = (text, act) => Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick: act });
+  const thanks = () => row.replaceChildren("Thanks, noted.");
+  row.append("Did that work?", button("Yes", () => { api.judge(task, true); thanks(); }), button("No", () => {
+    api.judge(task, false);
+    const note = Object.assign(document.createElement("input"), { placeholder: "What went wrong?", maxLength: 500, ariaLabel: "What went wrong?" });
+    row.onsubmit = (event) => { event.preventDefault(); if (note.value.trim()) api.judge(task, false, note.value); thanks(); };
+    row.replaceChildren(note, Object.assign(document.createElement("button"), { textContent: "Save" }));
+    note.focus();
+  }));
+  return row;
+}
+
+find("testing-button").onclick = showTesting;
+find("google").onclick = async () => {
+  if (find("google").textContent === "Cancel") return api.cancel_sign_in();
+  find("google").textContent = "Cancel";
+  find("signed-in").textContent = "Sign in on Google's page in your browser, then come back here.";
+  const { name, email, error } = await api.sign_in();
+  find("google").textContent = error ? "Sign in with Google" : "Use another account";
+  find("signed-in").textContent = error || `Signed in as ${name}, ${email}`;
+};
+find("join").onsubmit = async (event) => {
+  event.preventDefault();
+  const form = find("join");
+  const ticks = Object.fromEntries(Object.keys(testing.asked).map((name) => [name, form.elements[name].checked]));
+  const problem = await api.join_test(ticks, form.elements.name.value, form.elements.email.value);
+  if (problem) find("join-problem").textContent = problem;
+  else showTesting();
+};
+find("skip-test").onclick = async () => { await api.skip_test(); find("testing").close(); };
+find("testing").onclose = () => api.cancel_sign_in();
+find("close-testing").onclick = () => find("testing").close();
+find("save-test").onclick = async () => { find("saved-file").textContent = await api.save_test_file(); };
+find("leave-test").onblur = () => { find("leave-test").textContent = "Stop and delete"; };
+find("leave-test").onclick = async () => {
+  if (find("leave-test").textContent !== "Sure?") { find("leave-test").textContent = "Sure?"; return find("leave-test").focus(); }
+  await api.leave_test();
+  find("testing").close();
+};
+
+// Mistakes in this page are worth knowing too.
+let pageProblems = 0;
+const report = (what) => { if (api && pageProblems++ < 20) api.page_problem(String(what)); };
+window.addEventListener("error", ({ message, filename, lineno }) => report(`${message} (${String(filename).split("/").pop()}, line ${lineno})`));
+window.addEventListener("unhandledrejection", ({ reason }) => report(reason));
 
 // ---------- Activity ----------
 
@@ -597,7 +697,7 @@ window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
   modelStatus = await api.status();
   drawStatus();
-  personalise();
+  personalise().then(() => { if (!small) offerTesting(); });
   showFolders();
   showChat(null);
   if (small) [find("welcome"), find("messages"), find("composer")].forEach((part) => new ResizeObserver(fitBubble).observe(part));

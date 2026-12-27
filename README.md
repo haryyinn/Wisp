@@ -84,6 +84,43 @@ uv run python app/main.py
 - Click a grey line such as "Read orders.xlsx" to see exactly what it found.
 - The model uses about 3.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes about a second. The first time, or after an update or a change to the folders or how it talks, it takes a few seconds more. During a conversation it stays awake.
 
+## Test it with other people
+
+People you invite can help find problems. Wisp asks them once, on its own screen, and keeps nothing unless they sign in, tick the boxes and click **Take part**. If you got Wisp from GitHub, you never see any of this.
+
+**What it keeps:** what they asked, what Wisp did with which tools, the answer, whether it worked, why not, how many seconds it took, and faults in the microphone or the window. Under each answer they can say whether it really worked. It is one file on their Mac, `data/test-record.jsonl`, with one line for each task.
+
+**What it leaves out:** sound, and what is in their files, mail, notes, calendar, earlier chats and screen. Once Wisp has read something like that in a chat, its answers there are left out too. E-mail addresses, long numbers and passwords in what they say are hidden as far as Wisp recognises them.
+
+**Nothing is sent by itself.** In **Testing** (bottom left) they can read everything, save a locked file to their Desktop and send it to you, or stop and delete it all.
+
+### Before you invite anyone
+
+1. Make the key and say who you are. Testers see your name and how to reach you.
+
+```bash
+uv run python read_records.py setup
+```
+
+2. Keep a copy of `data/unlock.pem` somewhere safe, and give it to nobody. Without it nobody can open what testers send; with it anyone can.
+3. Set up Google sign-in. Until then testers type their address, and it is marked as not checked.
+   - Open the [Google Auth Platform](https://console.cloud.google.com/auth), make a project, and fill in the app's name and your address. Choose **External** as the audience.
+   - Under **Clients**, create one of the type **Desktop app** and download its JSON file.
+   - Put that file into the folder `testing` and name it `google.json`.
+   - Wisp asks Google only for name and address, so [Google's rules](https://support.google.com/cloud/answer/15549945) need no list of testers and show no warning.
+
+Never send someone this whole folder: `data/` holds your own chats and the key. There is no installer for testers yet.
+
+### When files come back
+
+Put the `.wisp` files into the folder `records`, then run:
+
+```bash
+uv run python read_records.py
+```
+
+In `records/results` you then find `summary.md` (how much worked and how fast), `tasks.csv` (every task), `problems.csv` (what went wrong, the most frequent first) and `training.jsonl` (examples without names, only from people who allowed training). If someone wants their data gone, delete their files and run it again.
+
 ## What is where
 
 | File | Job |
@@ -107,11 +144,15 @@ uv run python app/main.py
 | `app/model.py` | Starts, stops and talks to the model |
 | `app/speech.py` | Listens, writes down and speaks, in its own process without internet |
 | `app/voice.py` | Starts and stops that process, and turns answers into sentences to say |
+| `app/record.py` | For testers: the consent, the record of tasks and problems, and the locked file |
+| `app/signin.py` | For testers: sign in with Google, in the browser |
 | `app/store.py` | Saves chats, the activity log and your settings |
 | `app/ui/` | What you see: `index.html`, `style.css`, `app.js`, `format.js` for text and maths, and `board.html` with `board.js` for the whiteboard |
 | `app/ui/companion/` | The creature's movements (`style.css`), its journey in leaves, flames or water (`travel.js`), the drawings (`characters/`) and the berry (`berry.svg`) |
 | `make_app.py` | Makes the app in Applications |
-| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines and companion |
+| `read_records.py` | For whoever runs a test: opens what testers send and makes the tables |
+| `testing/`, `records/` | The lock and Google's file for testers, and what they sent back. Git ignores both |
+| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines, testing and companion |
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |
 | `models/` | The model file, and the voice files in `voice/` |

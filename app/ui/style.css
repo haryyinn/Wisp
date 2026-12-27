@@ -60,8 +60,9 @@ aside {
 .chat .delete { position: absolute; right: 0; background: inherit; color: var(--muted); opacity: 0; }
 .chat:hover .delete, .chat .delete:focus-visible, .chat .delete.sure { opacity: 1; }
 .chat .delete.sure { color: var(--danger); font-weight: 600; }
-#folders-button, #activity-button, #settings-button { padding: 6px 10px; border: 0; border-radius: 7px; background: none; text-align: left; }
-#folders-button:hover, #activity-button:hover, #settings-button:hover { background: var(--raised); }
+aside > button:not(#new-chat) { padding: 6px 10px; border: 0; border-radius: 7px; background: none; text-align: left; }
+aside > button:not(#new-chat):hover { background: var(--raised); }
+aside > button[hidden] { display: none; }
 #status { margin: 0; padding: 4px 10px; color: var(--muted); }
 
 /* Conversation */
@@ -189,6 +190,30 @@ dialog h3 { margin: 18px 0 8px; font-size: 14px; }
 #activity { width: 560px; }
 #activity-list { max-height: 50vh; overflow-y: auto; margin-top: 10px; padding: 0 4px; }
 #activity-list .step { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
+
+/* The test. Plain on purpose: this is where someone says yes */
+#testing { width: 560px; padding-bottom: 0; }
+#testing [hidden] { display: none; }
+#testing ul { margin: 0; padding-left: 18px; list-style: disc; font-size: 13px; }
+#testing li { display: list-item; padding: 1px 0; border: 0; }
+#testing h3 { margin: 14px 0 4px; }
+#with-google { display: flex; align-items: center; gap: 12px; }
+#google { flex: none; font-weight: 600; }
+#by-hand { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13px; }
+#by-hand input, .verdict input { width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
+#asked label { display: flex; gap: 8px; padding: 3px 0; font-size: 13px; }
+#asked input { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
+#join-problem { align-self: center; color: var(--danger); }
+#test-list { max-height: 52vh; overflow-y: auto; margin-top: 10px; font-size: 13px; }
+#test-list > div { padding: 7px 0; border-bottom: 1px solid var(--line); }
+#test-list .step { margin: 0; }
+#test-list .verdict { margin: 5px 0 0; }
+#testing footer { position: sticky; bottom: 0; display: flex; justify-content: end; gap: 8px; margin: 12px -24px 0; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--page); }
+#testing footer > :first-child { margin-right: auto; }
+#join-test, #save-test { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.verdict { display: flex; align-items: center; gap: 8px; margin: -12px 0 24px; color: var(--muted); font-size: 13px; }
+.verdict button { padding: 2px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font-size: 12px; }
+.verdict button:hover { border-color: var(--muted); }
 dialog > div:last-child { display: flex; justify-content: space-between; margin-top: 16px; }
 
 /* Composer */
@@ -255,6 +280,7 @@ dialog > div:last-child { display: flex; justify-content: space-between; margin-
 .small .message { margin-bottom: 10px; }
 .small .message.user { padding: 4px 12px; background: var(--name); color: #fff; }
 .small .step { margin-bottom: 6px; font-size: 12px; }
+.small .verdict { margin: -2px 0 8px; font-size: 12px; }
 .small .card { margin-bottom: 10px; padding: 12px 14px; }
 .small .card pre { max-height: 110px; }
 .small #composer { position: relative; z-index: 1; padding: 4px 10px 10px; }

@@ -23,11 +23,11 @@ def briefing_due(now):
 
 
 def briefing(now, name, today, unused):
-    """The words, put together without the model, so nothing in them is made up. today is what plans.today() found, or nothing."""
+    """The words, put together without the model, so nothing in them is made up. today is what plans.today() found, or why it could not look."""
     part = "morning" if now.hour < 12 else "afternoon" if now.hour < 18 else "evening"
     lines = [f"Good {part}{f', {name}' if name else ''}! It's {now:%A %-d %B}."]
-    if today is None:
-        lines.append("I can't see your calendar and reminders yet. Ask me “what's on today?” and allow it once.")
+    if isinstance(today, str):
+        lines.append(today)
     else:
         events, tasks = today
         if events:

@@ -2,6 +2,10 @@
 data/
 config.json
 
+# The test: the lock and Google's file for testers, and what they sent back
+testing/
+records/
+
 # Large: the model files. README.md says where to get them
 models/
 
