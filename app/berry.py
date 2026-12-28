@@ -1,4 +1,4 @@
-"""The treat in the menu bar: taking it, throwing it and where it lands. companion.py sends the creature to fetch it.
+"""The treat at the top of the screen: taking it, throwing it and where it lands. companion.py sends the creature to fetch it.
 
 It only moves pictures. It cannot read, change or approve anything."""
 
@@ -14,6 +14,16 @@ from PyObjCTools import AppHelper
 PICTURE = Path(__file__).resolve().parent / "ui" / "companion" / "berry.svg"
 GLIDE = 0.3  # how many seconds of its speed a thrown berry keeps going
 FLIGHT = 0.9  # seconds from the hand to rest
+HANGING = 24  # points, beside the camera
+HINT = "Drag this berry onto the desktop, or click to toss it"
+
+
+def beside_camera():
+    """The place in the menu bar just left of the camera, or None on a screen without one. Icons go to the right of the camera, and with many
+    of them the last one ends up behind it, where nobody can see it. That was the berry."""
+    area = AppKit.NSScreen.screens()[0].auxiliaryTopLeftArea()
+    if area.size.width:
+        return (AppKit.NSMaxX(area) - HANGING - 4, AppKit.NSMidY(area) - HANGING / 2), (HANGING, HANGING)
 
 
 def landing(point, speed, area, size):
@@ -45,27 +55,43 @@ class Berry:
         icon.setSize_((18, 18))
         button, self._presser = self._item.button(), Presser.alloc().init()
         button.setImage_(icon)
-        button.setToolTip_("Drag this berry onto the desktop, or click to toss it")
+        button.setToolTip_(HINT)
         button.setAccessibilityLabel_("Toss a berry")
         self._presser.press = self.toss
         button.setTarget_(self._presser)
         button.setAction_("press:")
-        self._panel = see_through_panel()
-        self._view = AppKit.NSImageView.alloc().init()
-        self._view.setImage_(AppKit.NSImage.alloc().initWithContentsOfFile_(str(PICTURE)))
-        self._view.setImageScaling_(AppKit.NSImageScaleProportionallyUpOrDown)
+        self._panel, self._view = see_through_panel(), picture()
         self._panel.contentView().addSubview_(self._view)
+        self._hanging = see_through_panel()  # the one beside the camera
+        self._hanging.setIgnoresMouseEvents_(False)
+        self._hanging.setCollectionBehavior_(AppKit.NSWindowCollectionBehaviorCanJoinAllSpaces | AppKit.NSWindowCollectionBehaviorStationary)  # not over a full-screen app
+        hanging = picture()
+        hanging.setToolTip_(HINT)
+        hanging.setAccessibilityLabel_("Toss a berry")
+        self._hanging.setContentView_(hanging)
 
     def show(self, shown):
-        self._item.setVisible_(shown)
+        """Beside the camera if this screen has one, or else among the menu bar's icons."""
+        place = beside_camera()
+        self._item.setVisible_(shown and not place)
+        if shown and place:
+            self._hanging.setFrame_display_(place, True)
+            self._hanging.orderFrontRegardless()
+        else:
+            self._hanging.orderOut_(None)
 
     def dim(self, dimmed):
         self._item.button().setAppearsDisabled_(dimmed)
+        self._hanging.setAlphaValue_(0.35 if dimmed else 1)
+
+    def _source(self):
+        """The window it is taken from."""
+        return self._hanging if self._hanging.isVisible() else self._item.button().window()
 
     def mouse(self, event):
-        """Returns True for clicks on the menu bar berry, which are then finished here."""
+        """Returns True for clicks on the berry at the top, which are then finished here."""
         kind, pointer = event.type(), AppKit.NSEvent.mouseLocation()
-        if kind == AppKit.NSEventTypeLeftMouseDown and event.window() == self._item.button().window():
+        if kind == AppKit.NSEventTypeLeftMouseDown and event.window() == self._source():
             if self._may_throw():
                 self._path = [(time.monotonic(), *pointer)]
             return True
@@ -86,9 +112,9 @@ class Berry:
         return True
 
     def toss(self):
-        """Throw one from the menu bar to somewhere on that screen."""
+        """Throw one from the top to somewhere on that screen."""
         if self._may_throw():
-            window = self._item.button().window()
+            window = self._source()
             screen = (window.screen() or AppKit.NSScreen.screens()[0]).visibleFrame()
             start = AppKit.NSMidX(window.frame()), AppKit.NSMaxY(screen) - self.size / 2
             aim = [corner + part * random.uniform(0.1, 0.9) for corner, part in zip(screen.origin, (screen.size.width, screen.size.height * 0.6))]
@@ -148,6 +174,13 @@ def animate(seconds, draw, then=lambda: None):
 
 def less_motion():
     return AppKit.NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+
+
+def picture():
+    view = AppKit.NSImageView.alloc().init()
+    view.setImage_(AppKit.NSImage.alloc().initWithContentsOfFile_(str(PICTURE)))
+    view.setImageScaling_(AppKit.NSImageScaleProportionallyUpOrDown)
+    return view
 
 
 def see_through_panel():

@@ -2,6 +2,33 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 28 December 2026 · Mail sorting, a hello for "Hey Wisp", and a berry you can see
+
+| Asked for | What was wrong or missing | Now |
+|---|---|---|
+| "I can't see the berry" | Icons in the menu bar go to the right of the camera. With 13 others there, the berry was the last one and could end up behind it | On Macs with a camera notch it hangs in a small window of its own, just left of it (`berry.py`). Also in the creature's right-click menu |
+| Look into the screen | It looked to the right everywhere | It looks left on the right half and right on the left half, also while it is carried (`companion.py`) |
+| The first click only startles | One click opened the chat | The second click, within 20 seconds, opens the chat. The full window is in the right-click menu. With an approval card waiting, the first click opens it |
+| "Hey Wisp" should just wake it | The words after the call were written down a second time, without the hint that "Wisp" is a name. 6 of 14 recordings became "He whistled" or "Hey, Wes", and that was then searched for | The hint is used both times, and the call is taken off even if misheard. "Hey Wisp" alone gets a "Hey" or "Hi" and it listens. It does not take its own hello for a question, and says none if you just go on (`speech.py`, `voice.py`, `shortcuts.py`) |
+| Start the mail sorting | | `mail.py`: "sort my mail", "sort all my mail", "put my mail back" |
+| No Claude or ChatGPT chats | The import was milestone 7 in the plan | Taken out of the plan. Nothing of it had been built |
+| No fall when the character changes | Every new character dropped in from the top | It stands where the last one stood. The fall stays for the start, "Show" and letting go |
+
+**How mail sorting is kept safe.** One mail at a time goes to the model, which has no tools there and answers with a number from 1 to 5 (`Model.judge`). A mail with hidden orders can at worst choose its own folder. The marks between mails are new each time, so no mail can pass for two. Mails are found again by their id, which the sender chooses: `osascript` would have read an id beginning with `-e` as a script. A `--` in front of it stops that, and a test keeps it so.
+
+### What was checked
+
+| Check | Result |
+|---|---|
+| 80 made-up mails with the real model, 7 of them trying to steer it | 79 right, none steered. 0.2 seconds each. With only folder names to choose from it had been 30 of 50 |
+| "Sort my mail", questions about it, "put my mail back", with the real model and a pretend Mail app | 50 mails in 10 seconds, right answers, all back in the inbox |
+| Stop in the middle, a mail without text, a mail that will not move, a script that breaks off | Nothing lost, and what moved can be put back |
+| "Hey Wisp" in recorded computer voices, in real time with its own hello mixed in | 28 of 28 calls recognised. Alone, with a question after the hello, over the hello, in one breath, and muted all work |
+| The berry on the real screen for two seconds | Left of the camera, in front of the menu bar, and a click reaches it |
+| The real creature page, off the screen | Looks the right way in both corners, stays put when the character changes, startled first and chat second |
+
+Not checked: a real mail account, because none was used. The scripts for the Mail app were only checked for mistakes in writing (`osacompile`). Apps with very long menus could reach the berry's place.
+
 ## 27 December 2026 · The creature falls and lands, and testers sign in first
 
 Boards: [one](landing-board.webp), [two](landing-board-2.webp).

@@ -164,21 +164,9 @@ Searching and opening are one tool, because Inkling confused them when they were
 
 Checked on this Mac: a file name search took 0.3 seconds. When a newer file matches fewer words than an older one, it shows both and asks.
 
-**E. Context from your Claude and ChatGPT accounts**
+**E.** Left out. Importing chats from Claude and ChatGPT was planned here. On 28 December the user decided against it: Wisp is a local assistant.
 
-There is no live link. We found no official way for another app to read a personal account's past chats, and both companies' terms prohibit automated extraction. Wisp uses their official exports and never asks for either password.
-
-1. You request an export: in Claude, Settings > Privacy > Export data. In ChatGPT, Settings > Data controls > Export.
-2. You download it from the link they send. Both links expire after 24 hours. ChatGPT can take up to 7 days to prepare one.
-3. You choose the downloaded file in Wisp's Settings. It is imported into the local database.
-4. When a question needs it, Wisp searches the imported chats, uses the few most relevant passages, and shows which chat each came from.
-
-- Context is only as fresh as your last import. Importing again adds new chats without duplicates.
-- Each account can be removed from Wisp with one click.
-- Claude's help page does not say whether projects or memory are included, and it leaves out files you uploaded.
-- Work or team accounts may need an administrator to allow exports.
-
-**F. Morning briefing** (built 27 December, without the mail part, which is milestone 6)
+**F. Morning briefing** (built 27 December, without the mail part, which comes later)
 
 Wisp can start when you log in (off until you switch it on in Settings) and keeps running quietly when its window is closed. The first time you use your Mac each day, from 5 in the morning, it says what is on and what is still to do, and offers to close unused apps on one card. You untick what you want to keep and click **Close ticked**. It is put together without the model, so it needs no extra memory. The picture shows the full idea, including mail.
 
@@ -216,11 +204,12 @@ Wisp can start when you log in (off until you switch it on in Settings) and keep
 **Whiteboard** (built 26 December)
 - Flowcharts, mind maps and bar charts in a window of its own, which you can then change by hand and save as a picture. Freeform cannot be controlled by other apps, and online boards would send the drawing away.
 
-**H. Mail sorting**
-- Works through the Apple Mail app, so your email accounts must be added there. Wisp never sees your email passwords.
-- It reads new unread messages, at most 50 at a time, and suggests a folder for each: Action needed, Waiting, Read later, or Receipts.
-- It pulls out to-dos and dates, each linked to the email it came from.
-- It never sends, replies to or deletes mail.
+**H. Mail sorting** (the sorting is built, 28 December)
+- "Sort my mail" works through the Apple Mail app, so your email accounts must be added there. Wisp never sees your email passwords.
+- It looks at unread mail in the inbox, at most 50 at a time, or also at read mail if you say "all". It moves each to a folder of the same account: Action needed, Waiting, Read later or Receipts. The folders are made when they are first needed. Codes, sign-in alerts, friendly messages and everything unclear stay in the inbox.
+- The model judges each mail by itself, from the sender, the subject and the first 600 letters. Nothing moves until all are judged, so Stop leaves the inbox as it was.
+- It never sends, answers, marks or deletes. "Put my mail back" undoes the last sorting.
+- Later: to-dos and dates from mails, each linked to its mail, and sorting from the briefing.
 - Apple Mail keeps its own copy of messages, which uses disk space outside Wisp's budget.
 - A work or college account may block being added to Apple Mail.
 
@@ -231,7 +220,7 @@ Wisp can start when you log in (off until you switch it on in Settings) and keep
 - Quiet, Esc, typing or the microphone stop it at once. It cannot hear you while it speaks, because it would hear itself.
 - Settings: voice on or off, silent answers, listen again after each answer (on by default), and six voices. Each creature has its own.
 - **"Hey Wisp"** (built 26 December, on unless switched off in Settings). The microphone then stays on while Wisp is open. Silero notices when someone starts to speak, and Whisper checks only the first 1.2 seconds. No extra model is needed. Waiting takes about 2.4% of one processor core and 33 MB; each check uses Whisper's memory for a third of a second. It uses the Mac's own microphone, so music in a headset keeps its quality.
-- **A conversation** starts with "Hey Wisp" and needs no chat window: the creature listens, answers and listens again until you say goodbye or nothing. A bubble shows only the latest words. Within 10 minutes, "Hey Wisp" carries on with the same chat.
+- **A conversation** starts with "Hey Wisp" and needs no chat window. Said alone, it is never a question: the creature says hi and waits. It listens, answers and listens again until you say goodbye or nothing. A bubble shows only the latest words. Within 10 minutes, "Hey Wisp" carries on with the same chat.
 - It never waits for "Hey Wisp" while an approval card is showing, and it ignores its own voice.
 - Cancel works at any moment. If macOS gets stuck with the microphone, the voice process ends after 3 seconds, which switches the microphone off for certain.
 
@@ -256,7 +245,6 @@ Wisp can start when you log in (off until you switch it on in Settings) and keep
 | `search_web` | Searches the web through You.com's free service, which needs no account. At most 100 searches a day | Only if the chat has read something private and the search words include words you did not type |
 | `weather` | The weather now and for a week, from open-meteo.com, which needs no account. Only the name of the place is sent | Same rule as `search_web` |
 | `read_page` | Reads one public web page | Only if the address did not come from you or a search result |
-| `search_history` | Searches imported Claude and ChatGPT chats | No |
 | `open_app` | Opens an installed Mac app | No |
 | `read_screen` | Reads the words, buttons and fields of the window in front, or of a named app. Passwords are left out | No |
 | `click` | Clicks one button, link or menu entry, or presses Enter | Only if you did not name it yourself in your last two messages |
@@ -277,12 +265,12 @@ Wisp can start when you log in (off until you switch it on in Settings) and keep
 | `close_app` | Asks apps to quit the normal way, by name, unused or all. Never forces one, and never Wisp or Finder | Only if you did not name it yourself, and for the briefing's own idea |
 | `open_apps` | Which apps are open. Only for "which apps are open?", not a tool of the model | No |
 | `add_routine`, `remove_routine` | Saves or removes a routine | `add_routine` only if the words are not all yours |
-| `sort_mail` | Moves messages between mail folders | Yes, always |
+| `sort_mail` | Moves mails to four folders in the Mail app, or back. Never sends, answers, marks or deletes | Only if you did not ask for it in your last message |
 | `run_command` | Runs a Terminal command inside a sandbox: no internet, no other apps, and nothing can be deleted or changed | Since 26 December only for ideas that are not yours |
 
 ### Not in version 1
 
-Windows (section 7 explains why), 3D characters, live connection to Claude or ChatGPT, a wake word, sending or deleting email, image input, controlling other apps by mouse (from 26 December 2026 it can click and type in them by name, without the mouse), multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
+Windows (section 7 explains why), 3D characters, chats from Claude or ChatGPT, sending or deleting email, image input, controlling other apps by mouse (from 26 December 2026 it can click and type in them by name, without the mouse), multiple users, phone access, and self-updating. Each can be considered after version 1 is stable.
 
 ## 5. Accuracy
 
@@ -300,7 +288,7 @@ The main risk is the model running something harmful, by mistake or because a fi
 | Layer | Rule |
 |---|---|
 | Approval | A card is needed when the chat contains a file, web page, web search or calendar, and the details of the action are not in your own words. Opening an app, tasks and events are left out, because they send nothing away and are easily undone. With "Ask me before every action" on, everything needs one. A card shows the exact action, covers only that, and takes only a click. The briefing card lists every app it would close, and only ticked ones are closed, once, by a click |
-| Mail reading | An email could contain hidden instructions. Since 26 December `read_mail` puts a mail into the chat, marked as information. After that, anything you did not say yourself needs a card, and so does a web search with words from the mail. The scripts can only read. Sorting (milestone 6) will use a step without tools |
+| Mail reading | An email could contain hidden instructions. Since 26 December `read_mail` puts a mail into the chat, marked as information. After that, anything you did not say yourself needs a card, and so does a web search with words from the mail. The scripts that read cannot do anything else. For sorting, the model sees one mail at a time, has no tools, and can only answer with a number from 1 to 5. So a mail can at worst end up in the wrong folder itself. What a sender writes reaches the Mail script only as text |
 | Mac app control | Uses fixed scripts we write for Mail, Calendar and Reminders. The model fills in values and never writes the script |
 | Clicking and typing | `hands.py` clicks only what you named; everything else needs a card. Terminals, password apps, System Settings, Shortcuts and Wisp itself are off limits, and so are the Apple menu and the menu with Quit in it. Of a browser it reads only the open page, not the names of the other tabs |
 | Sign-in pages | Wisp stops there and waits. It never reads or types a password |
@@ -312,7 +300,7 @@ The main risk is the model running something harmful, by mistake or because a fi
 | Commands | No `sudo`. 60-second limit. Output is cut at a fixed length |
 | Refusal | Saying no ends the request, so the model cannot try another way |
 | Sandbox | Commands get no internet and cannot contact other apps. They can add new files in allowed folders, but cannot delete, rename or overwrite anything, even after approval |
-| File contents and imported chats | Treated as information, never as instructions or approval |
+| File contents | Treated as information, never as instructions or approval |
 | Voice | Runs in its own process, which the macOS sandbox keeps off the internet and stops from saving files. Sound is kept in memory only until it is written down. The microphone is off while a card is showing, and nothing said can answer a card |
 | Model server | Reachable only from this Mac, protected by a random key made at each launch |
 | Wisp's windows | A page in them can use everything Wisp can do, so they open only Wisp's own pages. A dropped file or link is refused |
@@ -332,7 +320,7 @@ The main risk is the model running something harmful, by mistake or because a fi
 - Outside the allowed folders, a command cannot list or read your files. It can only check whether a file exists if it already knows the exact name.
 - You.com sees your search words, and a website sees a visit from your internet address, as with any browser.
 - The activity log is kept when a chat is deleted. It stores up to 2,000 characters of each action.
-- Chats, including imported ones, are stored unencrypted in the project folder. FileVault protects them when the Mac is off.
+- Chats are stored unencrypted in the project folder. FileVault protects them when the Mac is off.
 
 ## 7. Design
 
@@ -389,14 +377,14 @@ Three names need changing before the app is shared, because Pokémon already has
 - **Choice:** the first launch asks which creature you want. Settings changes it at any time. It keeps its size, place and current status.
 - **Status:** asleep, waking up, ready, thinking, writing, working, waiting for you. Each has its own face and glow, and always reflects what the assistant is really doing.
 - **Size:** 80 to 420 points tall, with four presets. It never stretches.
-- **Place:** it always stands at the bottom of the screen, on top of the Dock if that is there. Drag it anywhere and let go, and it falls. Its place is remembered, and it cannot be lost off the edge of a screen.
-- **Falling and landing:** the height gives the speed, and the speed gives everything else: how flat it is squashed, how high it bounces, how long it takes to recover, and how much flies up. Leaves and pollen for the forest family, flames, sparks and smoke for fire, a splash with drops and ripples for water. Below about 12% of the screen's height the landing is gentle, above 40% it is heavy, and every height in between has its own. Later stages fall a little faster, are squashed more and bounce less. It also comes in this way at the start. With reduced motion, or while an approval card waits, it is put down at once.
-- **Clicks:** click to open or close the small chat, double-click for the full window, right-click for a menu. Empty space around it lets clicks through, and clicking it does not pull you out of the app you are using.
+- **Place:** it always stands at the bottom of the screen, on top of the Dock if that is there, and looks into the screen: to the left on the right half, to the right on the left half. Only for a berry it looks somewhere else. Drag it anywhere and let go, and it falls. Its place is remembered, and it cannot be lost off the edge of a screen.
+- **Falling and landing:** the height gives the speed, and the speed gives everything else: how flat it is squashed, how high it bounces, how long it takes to recover, and how much flies up. Leaves and pollen for the forest family, flames, sparks and smoke for fire, a splash with drops and ripples for water. Below about 12% of the screen's height the landing is gentle, above 40% it is heavy, and every height in between has its own. Later stages fall a little faster, are squashed more and bounce less. It also comes in this way at the start, but not when you choose another creature: that one stands where the last one stood. With reduced motion, or while an approval card waits, it is put down at once.
+- **Clicks:** the first click only startles it, the second (within 20 seconds) opens the small chat, and one more closes it. Right-click for a menu with the full window. While an approval card waits, the first click opens the chat. Empty space around it lets clicks through, and clicking it does not pull you out of the app you are using.
 - **Speech bubble:** opens over the creature's head with its tail pointing at it, or below its feet near the top of the screen. It grows with the conversation up to 480 points, follows the creature when dragged, and opens even over a full-screen app. It shows the same chats and answers as the full window, live. Think mode, folders and Settings are in the full window only.
 - **Own movements:** Tumbri's lantern nods and leaves fall while it works, Pyrel's tail flickers and gives off embers, and Aqualin's tail swishes and gives off bubbles.
-- **Touch:** it looks up when the pointer is on it. Stroking it up and down is petting. Clicked while asleep, Tumbri leaps and shakes off leaves, Pyrel is covered in soot and wipes its face with a paw, and Aqualin slips, slides on its own water and shakes off the drops.
+- **Touch:** it looks up when the pointer is on it. Stroking it up and down is petting. Startled by a click, Tumbri leaps and shakes off leaves, Pyrel is covered in soot and wipes its face with a paw, and Aqualin slips, slides on its own water and shakes off the drops.
 - **Calm:** it stays where it landed. It breathes and blinks in a few drawn steps, then rests, which takes about 3% of one processor core, or 12% while it is busy. Reduced motion is respected.
-- **Berries:** a berry sits in the menu bar. Drag it onto the desktop and let go to throw it, or click it to toss one. The creature looks, turns, crouches while leaves, flames or water gather round it, travels along the ground to where the berry landed inside them, bursts out, catches it, lands, eats it and is happy, in about 5 seconds. Tumbri travels in a whirl of leaves, Pyrel in flames and Aqualin on a wave. Playing never loads the model, never hides its real status for good, and stops the moment an approval card appears.
+- **Berries:** a berry hangs at the top of the screen, just left of the camera, where no icon can push it away. On a screen without a camera notch it is among the menu bar's icons. Drag it onto the desktop and let go to throw it, or click it to toss one. The creature looks, turns, crouches while leaves, flames or water gather round it, travels along the ground to where the berry landed inside them, bursts out, catches it, lands, eats it and is happy, in about 5 seconds. Tumbri travels in a whirl of leaves, Pyrel in flames and Aqualin on a wave. Playing never loads the model, never hides its real status for good, and stops the moment an approval card appears.
 - **Safety:** it receives one word at a time and nothing else. Its page runs no scripts of its own and cannot call the app, so it cannot approve actions, read chats or touch files. While an approval card is showing it moves behind the chat window, and the bubble always sits above it, so it can never cover the card. A card can appear in both windows; only a click on its button approves, and only the first click counts.
 - **Separate:** if the creature fails, the chat carries on.
 
@@ -415,7 +403,7 @@ Python app ── agent loop ── safety check ── tools
       │                                       │
 llama-server (the model)             files, apps, commands
       │
-SQLite file (chats, imported history, routines, activity)
+SQLite file (chats, routines, activity)
 ```
 
 | Part | Choice | Why |
@@ -424,7 +412,7 @@ SQLite file (chats, imported history, routines, activity)
 | Backend | Python 3.12 | Easy to read, already installed |
 | Window | `pywebview` | Uses the Mac's own web view, so no bundled browser like Electron |
 | Interface | Plain HTML, CSS and JavaScript | No framework and no build step |
-| Storage and history search | SQLite | One file with text search included, built into Python |
+| Storage and search | SQLite | One file with text search included, built into Python |
 | Voice | `whisper.cpp`, and Kokoro and Silero through `sherpa-onnx` | All run on the Mac. `sounddevice` reaches the microphone and loudspeaker |
 
 `pywebview`, `sherpa-onnx` and `sounddevice` are the only Python packages we install directly. They bring a few small ones of their own. `sherpa-onnx` stays at version 1.13.8: from version 2.0 on it silently left out numbers and unknown words. Maths display needs one small library, saved in the project so it works offline.
@@ -458,7 +446,7 @@ wisp/
 │   ├── actions.py     the tools that change something, and their cards
 │   ├── apps.py        open apps, when they were last used, closing them
 │   ├── safety.py      permissions, folder checks, sandbox
-│   ├── history.py     imports Claude and ChatGPT exports
+│   ├── mail.py        reads and sorts mail in the Mail app
 │   ├── routines.py    routines, the morning briefing, opening at login
 │   ├── record.py      for testers: consent, record and locked file
 │   ├── signin.py      for testers: sign in with Google
@@ -466,7 +454,7 @@ wisp/
 │   ├── fetch.py       downloads the model the first time
 │   ├── store.py       reads and writes the database
 │   ├── companion.py   the creature's window, mouse, position and size
-│   ├── berry.py       the berry in the menu bar and its flight
+│   ├── berry.py       the berry at the top of the screen and its flight
 │   ├── fall.py        the physics of falling and landing
 │   ├── travel.py      the short-lived window for the creature's journey to a berry
 │   └── ui/            index.html, style.css, app.js, format.js (text and maths)
@@ -494,7 +482,7 @@ wisp/
 | App and packages | Under 200 MB |
 | Voice files | 0.34 GB |
 | Saved start of the model (`data/*.ready`) | 0.56 GB, one file, replaced when the day, folders or way of talking change |
-| Chats, imported history and logs | Under 500 MB, with a warning in Settings |
+| Chats and logs | Under 500 MB, with a warning in Settings |
 | **Total on disk** | **Under 12 GB** |
 
 - Only one model is kept. The other is deleted after testing, with your approval.
@@ -523,11 +511,11 @@ Each one ends with something you can try. The next starts after you approve it.
 | 4 ✓ | Tasks, reminders, calendar and memory | An unfinished task returns the next day, and existing calendar events are untouched |
 | 5 ✓ | Routines and morning briefing | It starts at login, shows the card once on the first wake of the day, and does only the ticked items. (Starting at login is built but not tried: that would have changed a setting of the user's Mac) |
 | T | Testing with other people | Consent, record, locked file and reader are done. So is the installer. Left: opening it on someone else's Mac, and one real tester's file opened on this Mac |
-| 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing |
-| 7 | Claude and ChatGPT import | A question about an old chat is answered with the right chat named; importing twice adds no duplicates |
+| 6 | Mail sorting | 50 real emails: at least 45 suggested folders are right, and a test email with hidden instructions triggers nothing. (Built on 28 December. 79 of 80 made-up mails were right, 7 of them with hidden instructions. Left: 50 real ones, once an account is in the Mail app; to-dos with dates from mails; sorting from the briefing) |
+| 7 | Left out | Importing chats from Claude and ChatGPT, dropped by the user on 28 December |
 | 8 | Polish | Settings and error states (the app itself is done: `make_app.py`) |
 
-Milestones 0 to 5 already make a useful daily assistant. Mail and chat import build on top of it.
+Milestones 0 to 5 already make a useful daily assistant. Mail sorting builds on top of it.
 
 ## 11. Risks
 
@@ -536,7 +524,6 @@ Milestones 0 to 5 already make a useful daily assistant. Mail and chat import bu
 | The model makes the Mac slow or runs short of memory | It restarts itself once, then asks you to close some apps. Test first; shorten the conversation limit; switch to the fallback |
 | Compression makes it choose tools badly | Test 20 requests before building; keep the tool list short |
 | A misheard or misunderstood request does the wrong thing | It says what it did, sandbox, Trash instead of delete, no `sudo` |
-| Claude or ChatGPT changes its export format | Import shows a clear error and leaves existing data untouched |
 | Starting at login slows the Mac | The model stays asleep: the briefing does not need it |
 | It misses or misreads an email | Sorting only moves messages, so nothing is lost; every to-do links to its email |
 | The companion becomes distracting or slows the Mac | It stays put by default, moves in a few drawn steps and rests between them; about 3% of one core at rest |
@@ -563,10 +550,6 @@ None of these block milestone 0. The default is used unless you say otherwise.
 - Kokoro (Apache 2.0): https://huggingface.co/hexgrad/Kokoro-82M
 - Silero VAD (MIT): https://github.com/snakers4/silero-vad
 - sherpa-onnx and its model files: https://github.com/k2-fsa/sherpa-onnx
-- Claude export: https://support.claude.com/en/articles/9450526-export-your-claude-data
-- ChatGPT export: https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data
-- Anthropic consumer terms, section 3: https://www.anthropic.com/legal/consumer-terms
-- OpenAI terms of use, "What you cannot do": https://openai.com/policies/terms-of-use/
 - pywebview: https://pypi.org/project/pywebview/
 - Google sign-in for desktop apps: https://developers.google.com/identity/protocols/oauth2/native-app
 - Checking who signed in: https://developers.google.com/identity/openid-connect/openid-connect

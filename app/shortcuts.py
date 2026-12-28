@@ -1,9 +1,11 @@
 """Everyday requests that are clear without the model, so they happen at once. Everything else goes to the model."""
 
+import random
 import re
 
 import actions
 import apps
+import store
 
 SITES = {"youtube": "YouTube", "google": "Google", "google maps": "Google Maps", "maps": "Google Maps", "wikipedia": "Wikipedia", "github": "GitHub"}
 POLITE = re.compile(r"^(?:(?:hey|hi|ok|okay|wisp|please|now|just|so|(?:can|could|will|would) you|i want you to|go ahead and)\b[\s,]*)+|[\s,]*(?:please|for me|now|thanks|thank you|wisp|[.!?])+$", re.I)
@@ -25,6 +27,9 @@ UNUSED = re.compile(r"(?<!don't )(?<!don’t )(?<!not )\b(?:close|quit|exit|shut
                     r"(?:i.?m not|i am not|i don.?t|i do not|i haven.?t|i have not|aren.?t|are not)(?: been| being| really)? (?:us(?:e|ed|ing)|need(?:ed|ing)?))\b", re.I)  # fmt: skip
 OPEN_NOW = re.compile(r"(?:what|which) (?:all )?apps (?:are|do i have|have i got) (?:currently )?(?:open|running)(?: right now| currently| on my mac)*|(?:what|which) apps are (?:currently )?(?:open|running) .{0,20}|(?:list|show me) (?:all )?(?:my |the )?(?:open|running) apps", re.I)
 IS_OPEN = re.compile(r"is (?P<app>[\w .+-]+?) (?:still |currently )?(?:open|running)(?: right now| on my mac)?", re.I)
+MAILS = r"(?:(?:all|all of|every one of) )?(?:(?:my|the|those|these) )?(?:(?:new|unread|official|personal|work|office|college|private) )*(?:e-?mails?|mails?|inbox|mailbox|gmail)"
+SORT = re.compile(rf"(?:sort|organi[sz]e|tidy|clean|arrange|file)(?: out| up)? {MAILS}(?: (?:out|up|into (?:the |their |my )?folders))?|(?:put|move) {MAILS} into (?:the |their |my )?folders", re.I)
+UNSORT = re.compile(rf"(?:put|move) {MAILS} back(?: (?:in|to|into) (?:my|the) inbox)?|(?:undo|unsort)(?: (?:the|that|my))?(?: last)? (?:{MAILS}|(?:mail )?sort(?:ing)?)(?: sorting)?", re.I)
 MORE = re.compile(r"\b(?:and|then)\b.*\b(?:open|close|send|write|tell|read|remind|add|save|show|click|play|make|put|turn|summari[sz]e)\b|^(?:my|the (?:first|next|last|same))\b", re.I)  # a second wish, or something only the model may know
 
 NAMED = r"(?:wisp|tumbri|pyrel|aqualin|yourself)"
@@ -34,15 +39,23 @@ ABOUT_WISP = {name: re.compile(f"{AROUND}(?:{words})\\s+{AROUND}") for name, wor
     "mute": rf"mute(?: {NAMED})?|(?:be|stay|keep) (?:quiet|silent)|quiet|hush|shut up|(?:stop|no more|quit) (?:talking|speaking|answering)(?: back)?(?: to me)?(?: (?:out loud|aloud))?|(?:dont|do not) (?:talk|speak|answer|reply)(?: back)?(?: to me)?(?: (?:out loud|aloud))?"
             r"|(?:stop using|dont use|turn off|switch off|no) (?:your |the )?voice(?: anymore)?(?: (?:and )?(?:just|only) (?:write|type|text)(?: it)?)?|(?:just|only) (?:write|type|text)(?: it)?|text only",
     "unmute": rf"(?:un ?|on )mute(?: {NAMED})?|(?:start )?(?:talk|speak|talking|speaking)(?: back)?(?: to me)?(?: again| out loud| aloud)+|(?:talk|speak) (?:back )?to me",
+    "hello": rf"(?:hey|hi|hello|hiya|hullo)(?: there| again)?(?: {NAMED}| whisp| whisper)?(?: are you there)?",
     "briefing": r"good morning|brief me|(?:(?:give|tell|read|show) me |whats |what is )?(?:my|the|todays) (?:morning |daily )?briefing",
 }.items()}  # fmt: skip
+HELLO = ("Hey{}!", "Hi{}!", "Hey{}, I'm here!", "Hi{}, what's up?")
 DONE = {"mute": "Okay, I'm quiet now. My answers stay on the screen. Say “unmute” to hear me again.", "unmute": "I'm back! You can hear me again."}
 
 
 def about_wisp(question):
-    """Whether the user wants Wisp itself to sleep, be quiet, talk again or give the briefing. Only if they say nothing else."""
+    """Whether the user only says hello, or wants Wisp itself to sleep, be quiet, talk again or give the briefing. Only if they say nothing else."""
     words = " ".join(re.sub(r"[^\w\s]", " ", re.sub(r"['’]", "", question.lower())).split()) + " "
     return next((name for name, way in ABOUT_WISP.items() if way.fullmatch(words)), None)
+
+
+def hello():
+    """What it says when it is called, without the model."""
+    name = store.settings()["call_me"]
+    return random.choice(HELLO).format(f" {name}" if name else "")
 
 
 def understand(question):
@@ -62,6 +75,8 @@ def understand(question):
     if found := MAIL.fullmatch(asked):
         account = "personal" if (found["account"] or "").lower() in ("personal", "private") else "official"
         return "open_mail", {"account": account}, "Here's your mail."
+    if SORT.fullmatch(asked) or UNSORT.fullmatch(asked):
+        return "sort_mail", {"which": asked}, None
     if (found := APP.fullmatch(asked)) and (app := actions.installed(found["app"])):
         return "open_app", {"name": app}, f"{app} is open."
     if OPEN_NOW.fullmatch(asked):

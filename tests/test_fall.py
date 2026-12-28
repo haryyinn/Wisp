@@ -136,7 +136,7 @@ class Falling(unittest.TestCase):
         area = next(each for each in self.screens if companion.AppKit.NSPointInRect((x, each.frame().origin.y + 1), each.frame())).visibleFrame()
         self.pet._grip, self.pet._moved = (0, 0), True
         self.pet._move((x - height * companion.SHAPE / 2, area.origin.y - companion.SOLES * height + above))
-        self.pet._let_go(1)
+        self.pet._let_go()
         scripts = " ".join(call.args[0] for call in self.pet._page.evaluateJavaScript_completionHandler_.call_args_list)
         impact = re.findall(r"dataset.impact = '(\w+)'", scripts)
         return [act for act in re.findall(r"dataset.act = '(\w+)'", scripts)], impact and impact[-1]
@@ -228,7 +228,7 @@ class Falling(unittest.TestCase):
             self.let_go(700, 500)
         self.assertGreater(self.feet(), 100)  # held, not fallen on
         self.halfway = None
-        self.pet._let_go(1)  # without moving the hand
+        self.pet._let_go()  # without moving the hand
         self.assertAlmostEqual(self.feet(), 0)
 
     def test_a_new_size_in_the_middle_of_a_fall_ends_it_on_the_ground(self):
@@ -236,6 +236,45 @@ class Falling(unittest.TestCase):
         self.let_go(700, 500)
         self.assertAlmostEqual(self.feet(), 0)
         self.assertEqual(self.pet._where().size.height, 320)
+
+    def test_it_always_looks_into_the_screen(self):
+        for x, left in ((1469, True), (100, False), (900, True), (600, False)):
+            self.let_go(x, 300)
+            self.assertEqual(self.pet._faces_left, left, x)
+            self.finish()
+            told = " ".join(call.args[0] for call in self.pet._page.evaluateJavaScript_completionHandler_.call_args_list)
+            self.assertEqual(re.findall(r"toggle\('left', (\w+)\)", told)[-1], str(left).lower())
+        self.screens.append(self.screen(1470, 0, 1920, 1080, dock=0))
+        self.let_go(1500, 300)  # the left edge of the screen on the right
+        self.assertFalse(self.pet._faces_left)
+        for height in HEIGHTS:  # it stays that way at every size
+            self.pet.change("height", height)
+            self.pet._place()
+            self.assertFalse(self.pet._faces_left)
+
+    def test_it_turns_while_it_is_carried_across_the_screen(self):
+        with patch.object(companion.AppKit, "NSEvent") as mouse:
+            mouse.mouseLocation.return_value = MagicMock(x=1400, y=100)
+            self.pet._hold()
+            seen = []
+            for x in (1300, 900, 700, 200):
+                mouse.mouseLocation.return_value = MagicMock(x=x, y=400)
+                self.pet._drag()
+                seen.append(self.pet._faces_left)
+        self.assertEqual(seen, [True, True, False, False])
+
+    def test_another_character_takes_its_place_without_a_fall(self):
+        self.let_go(300, 200)
+        self.finish()
+        before, self.path = tuple(self.pet._where().origin), []
+        with patch.object(companion.AppHelper, "callAfter", lambda task: task()), patch.object(self.pet, "_dress") as dress:
+            self.pet.change("creature", "aqualin")
+            dress.assert_called_once()
+            self.assertEqual((self.path, self.pet._fall, tuple(self.pet._where().origin)), ([], None, before))
+            self.assertIn("toggle('left', false)", self.pet._page.evaluateJavaScript_completionHandler_.call_args.args[0])  # its new page is told where to look
+            self.pet.change("shown", False)
+            self.pet.change("shown", True)
+        self.assertTrue(self.path)  # called back to the desktop, it does come in from the top
 
     def test_it_comes_in_from_the_top(self):
         self.pet._arrive()

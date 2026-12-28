@@ -58,7 +58,7 @@ ASKED = {
 }
 
 # What these bring into a chat belongs to the user or to other people, so answers after them are left out.
-READS = {"find_files", "list_files", "read_file", "search_chats", "agenda", "read_mail", "read_note", "add_to_note", "read_screen", "finish_task", "open_apps", "run_command"}
+READS = {"find_files", "list_files", "read_file", "search_chats", "agenda", "read_mail", "sort_mail", "read_note", "add_to_note", "read_screen", "finish_task", "open_apps", "run_command"}
 LEFT_OUT = "(left out, because it could repeat something private)"
 HIDDEN = (
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "(e-mail address)"),

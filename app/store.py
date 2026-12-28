@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS settings (
 SETTINGS = {"theme": "system", "call_me": "", "my_name": "", "tone": "friend", "extra": "", "internet": "on", "voice": "on", "wake": "on", "speak": "on", "hands_free": "on", "ask": "off", "speaker": "own",
             "browser": "", "helper": "chatgpt", "official_mail": "", "official_mail_in": "gmail", "personal_mail": "", "personal_mail_in": "gmail",
             "briefing": "on", "briefed": "", "keep_open": "Finder, Claude", "routines": "[]",
-            "testing": "", "doing": ""}  # until the user changes them
+            "sorted": "", "testing": "", "doing": ""}  # until the user changes them
 
 
 def _run(sql, values=()):

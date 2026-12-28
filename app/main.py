@@ -21,6 +21,7 @@ import actions
 import agent
 import apps
 import fetch
+import mail
 import plans
 import record
 import routines
@@ -55,6 +56,7 @@ class Api:
         self._status, self._doing = "asleep", None
         self._companion, self._board = None, Board()
         self._model = Model(self._set_status)
+        mail.judge = self._model.judge
         self._voice, self._small_asked = Voice(self._voice_news), False
         self._continuing = False  # whether the microphone opened by itself after a spoken answer
         self._talking, self._talk_chat, self._talked = False, None, 0  # a conversation that began with "Hey Wisp"
@@ -158,6 +160,9 @@ class Api:
                 self.stop()
             self._start_talk()
             event = "listening"
+        if event == "hello":  # and nothing else: so it is awake, says hi and listens
+            self._say_hi()
+            event = "listening"
         if event == "heard" and self._talking and self._doing != "waiting":  # not even a spoken no answers a card
             if details["text"] and not GOODBYE.fullmatch(details["text"]):
                 return self._answer_aloud(details["text"])
@@ -206,6 +211,14 @@ class Api:
         self._send_to_page("talk", on=True)
         AppHelper.callAfter(lambda: AppKit.NSSound.soundNamed_("Pop").play())  # it heard you
         self.wake(self._talk_chat)
+        if not self._muted():
+            self._voice.warm()
+
+    def _say_hi(self):
+        hello = shortcuts.hello()
+        self._send_to_page("hello", text=hello)
+        if not self._muted():
+            self._voice.greet(hello, self._speaker())
 
     def _answer_aloud(self, text):
         self._send_to_page("voice", event="answering", small=self._small_asked)

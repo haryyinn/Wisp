@@ -21,6 +21,7 @@ import mail
 import plans
 import routines
 import safety
+import shortcuts
 import store
 import web
 
@@ -79,6 +80,7 @@ DEFINITIONS = [
         browser="chrome or safari if the user named one, or nothing",
     ),
     _define("read_mail", "Read the user's mail: what is new, or what a mail says.", about="a name or words from the subject, or unread, or nothing for the newest"),
+    _define("sort_mail", "Put the user's mails into the folders Action needed, Waiting, Read later and Receipts, or put them back.", which="unread, all, official or personal, or back to undo the last sorting"),
     _define(
         "ask_chatgpt",
         "Give a big job to ChatGPT or Claude, which are much better at it than you: a study plan, a diet or workout plan, an essay or code. Not for ideas, short texts, reminders or anything on this Mac.",
@@ -114,7 +116,7 @@ DEFINITIONS = [
 
 
 ONLINE = ("weather", "search_web", "read_page", "open_website", "open_mail", "ask_chatgpt")
-WRITTEN_BY_OTHERS = ("read_file", "read_page", "search_web", "agenda", "read_note", "add_to_note", "read_screen", "read_mail")
+WRITTEN_BY_OTHERS = ("read_file", "read_page", "search_web", "agenda", "read_note", "add_to_note", "read_screen", "read_mail", "sort_mail")
 EASY_TO_UNDO = ("open_app", "add_task", "finish_task", "add_event", "new_note", "add_to_note", "read_note", "read_screen")  # and they send nothing away
 BIG_JOB = re.compile(r"\b(chat ?gpt|gpt|claude|plans?|planner|timetable|routine|essay|code|coding|script|report|article|story|speech|assignment|presentation|research|(build|make|write|create) (me )?an? \w* ?(website|app|program))\b", re.I)
 UNUSED = re.compile(r"\b(unused|idle|unnecessary)\b|(\bnot|n.?t|\bnever)\b[^.,]{0,12}\b(us(e|ed|ing)|need(ed)?)\b", re.I)  # apps the user does not use
@@ -394,6 +396,8 @@ def _needs_a_click(name, inputs, chat):
             if re.search(r"\b(don.?t|do not|never|not|except|keep|leave)\b(?!( \w+)? (use|using|need|want))", part):
                 words -= set(re.findall(r"\w+", part))
         return not all(words & set(re.findall(r"\w+", line)) for line in re.split(r"[\n,]", wanted) if line.strip())
+    if name == "sort_mail":
+        return bool(re.search(r"\b(don.?t|do not|never|not)\b", said[-1])) or not (shortcuts.SORT.search(said[-1]) or shortcuts.UNSORT.search(said[-1]))
     if name == "click":  # only what the user named themself, now or right before signing in
         words = set(hands.button(inputs["name"]).lower().split())
         named = lambda text: words <= set(re.findall(r"\w+", text)) and not re.search(r"\b(don.?t|do not|never|without|not)\b", text)
@@ -549,6 +553,8 @@ def quick_reply(step, question):
     """Some requests are finished at this point, so skip the model's slow comment."""
     if step["decision"] == "declined":
         return "Okay, I left everything as it was." if step["tool"] in actions.ACTIONS else "Okay, nothing was sent."
+    if step["tool"] == "sort_mail" and step["title"].startswith("Sorted "):
+        return f"{step['title']}. If you don't like it, say “put my mail back”."
     done = step["decision"] in ("you asked", "approved") and step["title"] not in ("That did not work", "Not allowed") and not step["title"].startswith("Read ")
     if done and step["tool"] == "ask_chatgpt":
         return f"{step['title'].replace('Asked', 'I gave it to')}. It's on your screen now."

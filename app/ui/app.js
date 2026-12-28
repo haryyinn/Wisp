@@ -233,6 +233,8 @@ function receive(event) {
     if (event.small === small) hear(event);
   } else if (event.kind === "talk") {
     if (small) talk(event.on);
+  } else if (event.kind === "hello") {
+    if (small && talks()) find("messages").append(bubble("assistant", event.text));
   } else {
     if (event.kind === "asked" && talks()) openChat = event.chat_id;
     if (!live) { // the question was asked in the other window, or aloud
@@ -347,7 +349,7 @@ function hear({ event, text, value }) {
     find("level").style.setProperty("--loud", value);
     return;
   }
-  if (["speaking", "said", "hushed", "off"].includes(event)) {
+  if (["speaking", "listening", "said", "hushed", "off"].includes(event)) {
     speaking = event === "speaking";
     find("quiet").hidden = !speaking;
     drawStatus();

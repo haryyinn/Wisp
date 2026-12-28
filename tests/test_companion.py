@@ -81,19 +81,27 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.strokes(0.5, 0.52, 0.5, 0.52, 0.5), [])  # a shaky hand
         self.assertEqual(self.strokes(0.4, 0.6, 0.4, 0.6, seconds_apart=2), [])
 
-    def click(self, status, small_is_open):
-        self.pet._status, self.pet._grip, self.pet._moved, self.pet._bubble = status, (0, 0), False, MagicMock()
-        self.pet._awake_until, self.pet._bubble_page = 0, MagicMock()
+    def click(self, small_is_open=False, at=100, status="ready"):
+        self.pet._status, self.pet._grip, self.pet._moved, self.pet._bubble, self.pet._bubble_page = status, (0, 0), False, MagicMock(), MagicMock()
         self.pet._bubble.isVisible.return_value = small_is_open
-        with patch.multiple(self.pet, _react=MagicMock(), _place_bubble=MagicMock()):
-            self.pet._let_go(1)
+        with patch.multiple(self.pet, _react=MagicMock(), _place_bubble=MagicMock()), patch.object(companion.time, "monotonic", return_value=at), patch.object(companion.AppHelper, "callLater"):
+            self.pet._let_go()
             return self.pet._react.call_args.args[0], self.pet._bubble.makeKeyAndOrderFront_.called, "close_small" in str(self.pet._bubble_page.mock_calls)
 
-    def test_a_click_opens_and_closes_the_small_chat(self):
-        self.assertEqual(self.click("ready", False), ("hop", True, False))
-        self.assertEqual(self.click("ready", True), ("hop", False, True))
-        self.assertEqual(self.click("asleep", False), ("startled", True, False))
-        self.assertEqual(self.click("asleep", True), ("hop", False, True))  # it stays awake while the bubble is open
+    def test_the_first_click_startles_the_second_opens_the_small_chat_and_the_third_closes_it(self):
+        startles, opens, closes = ("startled", False, False), ("hop", True, False), ("hop", False, True)
+        for status in ("asleep", "ready", "thinking"):
+            for at in (100, 200):
+                self.assertEqual(self.click(at=at, status=status), startles)
+                self.assertEqual(self.click(at=at + 0.2, status=status), opens)  # a double click does both
+                self.assertEqual(self.click(True, at=at + 5, status=status), closes)
+                self.assertEqual(self.click(at=at + 6, status=status), startles)  # and from the start again
+                self.assertEqual(self.click(at=at + 6 + companion.STAYS_UP + 1, status=status), startles)  # too late for a second one
+                self.assertEqual(self.click(at=at + 28, status=status), opens)
+        self.assertEqual(self.click(True, at=900), closes)  # opened by "Hey Wisp"
+
+    def test_an_approval_card_is_never_kept_waiting(self):
+        self.assertEqual(self.click(at=500, status="waiting"), ("hop", True, False))
 
     def test_it_stays_up_for_a_while_after_being_touched_but_never_hides_the_real_status(self):
         self.pet._bubble = MagicMock()
@@ -223,7 +231,7 @@ class Fetching(unittest.TestCase):
         self.throw(200, 200)
         self.assertEqual(self.acts(), ["notice", "catch", "enjoy"])
         self.assertEqual((self.pet._status, self.pet._looks(), self.pet._act), ("thinking", "thinking", None))
-        self.assertEqual(self.pet._page.evaluateJavaScript_completionHandler_.call_args.args[0], "document.body.dataset.status = 'thinking'")
+        self.assertTrue(self.pet._page.evaluateJavaScript_completionHandler_.call_args.args[0].endswith("document.body.dataset.status = 'thinking'"))
 
     def test_it_remembers_where_it_went(self):
         self.throw(200, 0)
@@ -295,6 +303,79 @@ class Fetching(unittest.TestCase):
     def test_no_berries_while_it_is_hidden(self):
         self.pet._settings["shown"] = False
         self.assertFalse(self.pet._may_play())
+
+
+class Hanging(unittest.TestCase):
+    """Where the berry waits to be taken. The menu bar is a pretend one."""
+
+    def setUp(self):
+        self.camera = True
+        rect = companion.AppKit.NSMakeRect
+        screen = MagicMock()
+        screen.auxiliaryTopLeftArea.side_effect = lambda: rect(0, 924, 646, 32) if self.camera else rect(0, 0, 0, 0)
+        screen.visibleFrame.return_value = rect(0, 56, 1470, 866)
+        screen.frame.return_value = rect(0, 0, 1470, 956)
+        self.item, self.panels = MagicMock(), []
+        self.item.button.return_value.window.return_value.frame.return_value = rect(861, 923, 38, 33)
+        self.item.button.return_value.window.return_value.screen.return_value = screen
+
+        def panel():
+            made = MagicMock()
+            made.isVisible.return_value = False
+            made.orderFrontRegardless.side_effect = lambda: setattr(made.isVisible, "return_value", True)
+            made.orderOut_.side_effect = lambda _: setattr(made.isVisible, "return_value", False)
+            made.setFrame_display_.side_effect = lambda frame, _: (setattr(made.frame, "return_value", rect(*frame[0], *frame[1])), setattr(made.screen, "return_value", screen))
+            self.panels.append(made)
+            return made
+
+        for change in (patch.object(berry, "see_through_panel", panel), patch.object(berry.AppKit, "NSStatusBar"), patch.object(berry.AppKit, "NSScreen", MagicMock(screens=lambda: [screen])),
+                       patch.object(berry, "animate"), patch.object(berry.AppKit, "NSEvent")):  # fmt: skip
+            change.start()
+            self.addCleanup(change.stop)
+        berry.AppKit.NSStatusBar.systemStatusBar.return_value.statusItemWithLength_.return_value = self.item
+        self.thrown = MagicMock()
+        self.berry = berry.Berry(lambda: True, self.thrown, MagicMock())
+        self.flying, self.hanging = self.panels
+
+    def drag(self, window):
+        event = lambda kind, window=None: MagicMock(type=lambda: kind, window=lambda: window)
+        berry.AppKit.NSEvent.mouseLocation.return_value = (630, 940)
+        taken = self.berry.mouse(event(berry.AppKit.NSEventTypeLeftMouseDown, window))
+        for x in (600, 500, 400):
+            berry.AppKit.NSEvent.mouseLocation.return_value = (x, 500)
+            self.berry.mouse(event(berry.AppKit.NSEventTypeLeftMouseDragged))
+        self.berry.mouse(event(berry.AppKit.NSEventTypeLeftMouseUp))
+        return taken, self.thrown.called
+
+    def test_it_hangs_left_of_the_camera_where_no_icon_can_push_it_away(self):
+        self.berry.show(True)
+        (x, y), (wide, high) = self.hanging.frame()
+        self.assertTrue(646 - 40 < x and x + wide <= 646 and y >= 924 and y + high <= 956, (x, y))
+        self.item.setVisible_.assert_called_with(False)  # not there twice
+        self.hanging.setIgnoresMouseEvents_.assert_called_with(False)
+        self.berry.show(False)
+        self.assertFalse(self.hanging.isVisible())
+
+    def test_a_screen_without_a_camera_keeps_it_among_the_icons(self):
+        self.camera = False
+        self.berry.show(True)
+        self.item.setVisible_.assert_called_with(True)
+        self.assertFalse(self.hanging.isVisible())
+        self.assertEqual(self.drag(self.item.button().window()), (True, True))
+
+    def test_it_can_be_dragged_and_tossed_from_there(self):
+        self.berry.show(True)
+        self.assertEqual(self.drag(MagicMock()), (False, False))  # a click on something else
+        self.assertEqual(self.drag(self.hanging), (True, True))
+        self.thrown.reset_mock()
+        self.berry.toss()
+        self.thrown.assert_called_once()
+
+    def test_it_is_pale_while_there_can_be_no_other(self):
+        self.berry.dim(True)
+        self.assertLess(self.hanging.setAlphaValue_.call_args.args[0], 0.5)
+        self.berry.dim(False)
+        self.hanging.setAlphaValue_.assert_called_with(1)
 
 
 class Throwing(unittest.TestCase):

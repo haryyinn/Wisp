@@ -1,7 +1,7 @@
 """Shows the creature in its own see-through window on the desktop.
 
 It is told one word at a time, such as "thinking". Its page runs no scripts of its own and cannot call Python,
-so it can never approve or do anything. Clicking it only opens a speech bubble, which holds the small chat page.
+so it can never approve or do anything. Clicking it twice only opens a speech bubble, which holds the small chat page.
 If the creature fails, the chat carries on without it."""
 
 import math
@@ -40,7 +40,7 @@ PAGE = """<!doctype html><meta charset="utf-8">
 SPACE = " ".join(f"{100 * part:.4f}%" for part in (ABOVE / (1 + ABOVE + BELOW), BESIDE / (SHAPE + 2 * BESIDE), BELOW / (1 + ABOVE + BELOW)))  # the same space for the page
 PLAYS = ("hop", "petted", "startled", "berry", "fall")  # what the buttons in Settings can show
 ACTS = {"hop": 0.9, "startled": 2.8, "petted": 1.4, "notice": 1.5, "catch": 0.7, "enjoy": 2.2}  # the longest each can last, in seconds
-STAYS_UP = 20  # seconds it stays awake after being touched, even if the model sleeps
+STAYS_UP = 20  # seconds it stays awake after being touched, even if the model sleeps. A click in this time after the first one is the second
 LEAP = 0.1  # how high it jumps to catch a berry, compared with its height
 LYING = 0.09  # how much lower it is while it sleeps
 MOUTH = 0.83, 0.64  # how far across and down the drawing its mouth is, the same for every creature
@@ -65,7 +65,7 @@ class Companion:
         self._grip = None  # where the creature is being held while it is dragged
         self._noticed = False  # whether the pointer is over it
         self._act, self._act_ends = None, 0
-        self._awake_until = 0
+        self._awake_until = self._second_click_until = 0
         self._faces_left = False
         self._fall = None  # the fall it is in the middle of
         self._play = self._stage = None  # the steps of fetching a berry, and the window that shows it travelling
@@ -94,7 +94,7 @@ class Companion:
         elif name not in ("shown", "on_top") or not isinstance(value, bool):
             return
         new_look = name == "creature" and value != self._settings[name]
-        arrives = new_look or (name == "shown" and value and not self._settings[name])
+        arrives = name == "shown" and value and not self._settings[name]
         self._settings[name] = value
         if save:
             store.save_companion(name, value)
@@ -102,6 +102,8 @@ class Companion:
         if new_look:
             self._on_main(self._dress)
         self._on_main(self._arrive if arrives else self._place)
+        if new_look:  # the new one stands where the old one stood
+            self._on_main(self._show_status)
 
     def react(self, status):
         if status in STATUSES and status != self._status:
@@ -247,7 +249,9 @@ class Companion:
         height, x, y = (self._settings[name] for name in ("height", "x", "y"))
         if x is None:
             x, y = AppKit.NSMaxX(AppKit.NSScreen.screens()[0].frame()) - 1, 0
-        self._move(self._standing(x, y + height / 2, height)[0], height)
+        corner, area = self._standing(x, y + height / 2, height)
+        self._move(corner, height)
+        self._look_in(area)
 
         self._berry.size = min(max(0.21 * height, 26), 88)
         self._berry.show(self._settings["shown"])
@@ -293,7 +297,7 @@ class Companion:
             self._end_play()  # nothing may distract from an approval card
             if self._fall:
                 self._place()  # on the ground at once
-        self._draw(f"document.body.dataset.status = '{self._looks()}'")
+        self._draw(f"document.body.classList.toggle('left', {'true' if self._faces_left else 'false'}); document.body.dataset.status = '{self._looks()}'")
         self._berry.dim(not self._may_play())
         self._layer()
 
@@ -327,6 +331,7 @@ class Companion:
         if self._page.isLoading():
             AppHelper.callLater(0.05, safely, self._drop_in)
             return
+        self._show_status()  # its page was not there before
         (left, bottom), (width, height) = self._where()
         _, area = self._standing(left + width / 2, bottom + height / 2, height)
         self._move((left, AppKit.NSMaxY(area) - height))
@@ -387,8 +392,13 @@ class Companion:
             self._stage.beside(self._panel)
 
     def _face(self, left):
-        self._faces_left = left
-        self._draw(f"document.body.classList.toggle('left', {'true' if left else 'false'})")
+        if left != self._faces_left:
+            self._faces_left = left
+            self._draw(f"document.body.classList.toggle('left', {'true' if left else 'false'})")
+
+    def _look_in(self, area):
+        """It looks into the screen, never at the edge it stands beside. Only for a berry it looks somewhere else."""
+        self._face(AppKit.NSMidX(self._where()) > AppKit.NSMidX(area))
 
     def _fetch(self, berry):
         self._play = self._fetching(berry)
@@ -500,7 +510,7 @@ class Companion:
         elif kind == AppKit.NSEventTypeLeftMouseDragged:
             self._drag()
         elif kind == AppKit.NSEventTypeLeftMouseUp:
-            self._let_go(event.clickCount())
+            self._let_go()
         else:
             self._notice_pointer()
 
@@ -544,23 +554,28 @@ class Companion:
             self._moved = True
         if self._moved:
             self._move((pointer.x - self._grip[0], pointer.y - self._grip[1]))
+            self._look_in(self._standing(pointer.x, pointer.y, self._where().size.height)[1])
             self._place_bubble()
 
-    def _let_go(self, clicks):
+    def _let_go(self):
         held, self._grip = self._grip, None
         if held and self._moved:
             self._drop()
-        elif held and clicks == 2:
-            self._open_chat()
         elif held:
-            asleep = self._looks() == "asleep"
-            self._stay_up()
-            self._react("startled" if asleep else "hop")
-            if self._bubble.isVisible():
-                self._bubble_page.evaluateJavaScript_completionHandler_("void api.close_small()", None)  # like its own ×, which also ends listening
-            else:
-                self._place_bubble()
-                self._bubble.makeKeyAndOrderFront_(None)
+            self._clicked()
+
+    def _clicked(self):
+        """The first click only startles it. The second opens the small chat, and one more closes it."""
+        now = time.monotonic()
+        first = now > self._second_click_until and not self._bubble.isVisible() and self._status != "waiting"  # an approval card is never kept waiting
+        self._second_click_until = now + STAYS_UP if first else 0
+        self._stay_up()
+        self._react("startled" if first else "hop")
+        if self._bubble.isVisible():
+            self._bubble_page.evaluateJavaScript_completionHandler_("void api.close_small()", None)  # like its own ×, which also ends listening
+        elif not first:
+            self._place_bubble()
+            self._bubble.makeKeyAndOrderFront_(None)
 
     def _place_bubble(self):
         """Put the bubble over the creature's head, or under its feet when there is more room there, with its tail pointing at it."""
@@ -597,6 +612,7 @@ class Companion:
             item.setState_(ticked)
 
         add("Open full chat", self._open_chat)
+        add("Toss a berry", self._berry.toss)
         menu.addItem_(AppKit.NSMenuItem.separatorItem())
         for name, height in SIZES.items():
             add(name, lambda height=height: self.change("height", height), height == self._settings["height"])

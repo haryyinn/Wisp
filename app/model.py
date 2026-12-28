@@ -79,6 +79,25 @@ class Model:
                 self.sock = None
                 self.last_used = time.time()
 
+    def judge(self, messages):
+        """A few words about something outside the chat, such as the folder a mail belongs in. The same question always gets the same answer. None if the user stopped it."""
+        with self.lock:
+            try:
+                if not self.process or self.process.poll() is not None:
+                    self.on_status("starting")
+                    self._load(program("llama-server"))
+                    self.on_status("ready")
+                self.known = None  # so it reads the chat again afterwards
+                said = "".join(piece for kind, piece in self._stream(messages, "quick", (), limit=8, exact=True) if kind == "text")
+                return None if self.cancelled.is_set() else said
+            except (OSError, http.client.HTTPException) as error:
+                if self.cancelled.is_set():
+                    return None
+                raise ModelError(self._explain(error)) from error
+            finally:
+                self.sock = None
+                self.last_used = time.time()
+
     def wake(self, messages, tools):
         """Load the model and have it read this chat early, so the next answer starts sooner."""
         if self.process and self.known == messages[0] or not self.lock.acquire(blocking=False):
@@ -187,7 +206,7 @@ class Model:
         finally:
             connection.close()
 
-    def _stream(self, messages, mode, tools, limit=None, must_call=False):
+    def _stream(self, messages, mode, tools, limit=None, must_call=False, exact=False):
         if self.cancelled.is_set():
             return
         thinking = THINKING_TOKENS[mode]
@@ -201,7 +220,7 @@ class Model:
             "reasoning_budget_message": "\n\nThat is enough thinking. I will answer now.",
             "tools": list(tools),
             "tool_choice": "required" if must_call else "auto",
-            **SAMPLING,
+            **({"temperature": 0} if exact else SAMPLING),
         }
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"}
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=300)

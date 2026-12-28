@@ -11,6 +11,7 @@ import store
 import tools
 
 MAX_ROUNDS = 8
+SORTING = "Okay, I'm looking through your mail. This can take a minute.\n\n"
 GAVE_UP = "I stopped because this was taking too many steps. Try asking for one part at a time."
 
 # Roughly how much text fits in the model's memory, leaving room for its reply.
@@ -102,20 +103,31 @@ def _written_as_text(said):
 def answer(model, saved, mode, approve, aloud=False):
     """Yield ("thinking", ""), ("text", piece) and ("step", details) until the request is finished."""
     question = saved[-1]["content"]
-    if done := shortcuts.DONE.get(shortcuts.about_wisp(question)):  # main.py did it already
+    wish = shortcuts.about_wisp(question)
+    if done := shortcuts.hello() if wish == "hello" else shortcuts.DONE.get(wish):  # main.py did the others already
         yield "text", done
         return
+    told = None
     if clear := not routines.asked_for(question) and shortcuts.understand(question):
         name, inputs, reply = clear
+        sorting = name == "sort_mail"
+        if sorting and not shortcuts.UNSORT.fullmatch(inputs["which"]):
+            yield "text", SORTING
         step = tools.run(name, json.dumps(inputs), question, approve, saved)
-        if step["title"] != "That did not work":
+        failed = step["title"] == "That did not work" or sorting and step["title"] == "Not allowed"
+        if sorting or not failed:
             yield "step", step
-            yield "text", tools.quick_reply(step, question) if step["decision"] == "declined" else reply or f"{step['title']}."
+            told = step  # why it cannot sort, which the model then explains
+        if not failed:
+            yield "text", (tools.quick_reply(step, question) if sorting or step["decision"] == "declined" else reply) or f"{step['title']}."
             return
     messages, chat = _conversation(saved), list(saved)
     if aloud:  # the user is listening, not reading
         messages[-1] = {**messages[-1], "content": ALOUD + messages[-1]["content"]}
-    if step := tools.recall(question, messages):
+    if told:
+        messages += _as_messages(told, len(messages))
+        chat.append({"role": "step", "content": json.dumps(told)})
+    elif step := tools.recall(question, messages):
         messages += _as_messages(step, len(messages))
         chat.append({"role": "step", "content": json.dumps(step)})
         yield "step", step

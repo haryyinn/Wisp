@@ -47,5 +47,16 @@ class Shortcuts(unittest.TestCase):
         self.assertEqual(json.loads(news[0][1]["arguments"])["search"], "rain")
 
 
+class Hello(unittest.TestCase):
+    def test_hello_is_answered_at_once_without_the_model(self):
+        with patch.object(store, "settings", lambda: {**store.SETTINGS, "call_me": "Asha"}):
+            for said in ("Hey Wisp", "hey, wisp!", "Hi", "hello there", "Hey Whisper.", "Hey Wisp, are you there?", "hello again wisp"):
+                pieces = list(agent.answer(None, [{"role": "user", "content": said}], "talk", None))
+                self.assertEqual([kind for kind, _ in pieces], ["text"], said)
+                self.assertRegex(pieces[0][1], "^(Hey|Hi) Asha", said)
+        for said in ("hi, how are you?", "hello world in python", "hey wisp open notes", "say hello to Priya", "are you there"):
+            self.assertNotEqual(shortcuts.about_wisp(said), "hello", said)
+
+
 if __name__ == "__main__":
     unittest.main()

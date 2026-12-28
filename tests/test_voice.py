@@ -104,6 +104,23 @@ class Talking(unittest.TestCase):
         self.assertFalse(self.api._talking)
         self.api._companion.close_small.assert_called_once()
 
+    def test_hey_wisp_alone_gets_a_hello_and_is_never_a_question(self):
+        store.save_setting("call_me", "Asha")
+        self.call()
+        self.voice.warm.assert_called_once()  # so that the hello comes sooner
+        with patch.object(main.agent, "answer") as answer:
+            self.api._voice_news("hello", {})
+            answer.assert_not_called()
+        said = self.voice.greet.call_args.args[0]
+        self.assertRegex(said, "^(Hey|Hi) Asha")
+        self.assertIn(said, " ".join(self.told()))
+        self.assertIn('"event": "listening"', self.told()[-1])
+        self.assertTrue(self.api._talking)
+        self.assertEqual(store.list_chats(""), [])
+        self.api.change_voice("speak", False)
+        self.api._voice_news("hello", {})
+        self.voice.greet.assert_called_once()  # muted: it is only written
+
     def test_a_conversation_goes_back_and_forth_in_one_chat_until_goodbye(self):
         self.call()
         with patch.object(main.agent, "answer", side_effect=lambda *_: iter([("text", "Sure.")])) as answer:
@@ -418,12 +435,14 @@ class Hearing(unittest.TestCase):
                 self.assertEqual(self.until("heard"), {"text": "Mail from Priya."})
         self.assertEqual(run.call_args.args[0][-2:], ["--prompt", "Their supplier is Priya."])
 
+    parts = (1, 0), (2, 9000), (2, 0), (1, 9000), (2, 0)
+
     def call(self, *written):
         """Three seconds of speech after "Hey Wisp" or something else. Whisper writes the given texts, one after another."""
         loud = lambda block: max(block) > 0.1
         looked = []
         detector = lambda: MagicMock(accept_waveform=looked.append, is_speech_detected=lambda: loud(looked[-1]), empty=lambda: True)
-        sound = array.array("h", [level for seconds, level in ((1, 0), (2, 9000), (2, 0), (1, 9000), (2, 0)) for _ in range(int(seconds * speech.RATE))])
+        sound = array.array("h", [level for seconds, level in self.parts for _ in range(int(seconds * speech.RATE))])
         with patch.object(Microphone, "sound", sound), patch.object(speech, "silero", detector), patch.object(speech, "write_down", side_effect=written) as self.wrote:
             self.ear.wait()
             time.sleep(0.6)
@@ -434,8 +453,30 @@ class Hearing(unittest.TestCase):
         self.assertEqual(self.events[-1][1], {"text": "open YouTube."})
 
     def test_hey_wisp_alone_leaves_time_for_the_question(self):
-        self.assertEqual(self.call("Hey, Wisp.", "Hey, whisk.", "Open YouTube."), ["called", "hearing", "heard"])
+        self.assertEqual(self.call("Hey, Wisp.", "Hey, whisk.", "Open YouTube."), ["called", "hello", "hearing", "heard"])
         self.assertEqual(self.events[-1][1], {"text": "Open YouTube."})
+        self.assertIn(speech.HINT, self.wrote.call_args_list[1].args[1])  # without it, Whisper wrote "He whistled" for "Hey Wisp", and that was searched for
+
+    def test_hey_wisp_is_taken_off_even_if_it_was_misheard(self):
+        self.assertEqual(self.call("Hey Wisp, open", "Hari with open YouTube."), ["called", "hearing", "heard"])
+        self.assertEqual(self.events[-1][1], {"text": "open YouTube."})
+
+    def test_a_short_sound_after_the_call_is_never_a_question(self):
+        self.parts = (1, 0), (0.7, 9000), (2, 0), (1, 9000), (2, 0)
+        for heard in ("He whistled.", "Hey, Wes.", "Hey Wisp, are you there?"):
+            self.events.clear()
+            self.assertEqual(self.call("Hey Wisp", heard, "Open YouTube."), ["called", "hello", "hearing", "heard"], heard)
+            self.assertEqual(self.events[-1][1], {"text": "Open YouTube."})
+
+    def test_it_does_not_hear_its_own_hello_and_says_none_if_the_user_goes_on(self):
+        self.ear._mouth = mouth = MagicMock(busy=lambda: False, playing=lambda: ("hello", {}) in self.events)  # from then on it speaks
+        self.assertEqual(self.call("Hey Wisp", "Hey Wisp."), ["called", "hello"])
+        mouth.hush.assert_not_called()
+        self.ear.cancel()
+        self.events.clear()
+        mouth.playing = lambda: False  # the voice was not ready yet when the user went on
+        self.assertEqual(self.call("Hey Wisp", "Hey Wisp.", "Open YouTube."), ["called", "hello", "hearing", "heard"])
+        mouth.hush.assert_called_once()
 
     def test_anything_else_is_forgotten_and_never_leaves_the_voice_process(self):
         self.assertEqual(self.call("He said hello", "A wisp of smoke"), [])

@@ -53,7 +53,7 @@ uv run python app/main.py
 - **Briefing:** when you first use your Mac each day, Wisp tells you what is on, what is still to do, and which apps you have not used for a day. Those have ticks, and are closed only if you click. Ask "what's my briefing?" for it at any time. It starts by itself only while Wisp is open, so switch on "Open Wisp when I log in to my Mac" in Settings, By itself.
 - **Routines:** "every weekday at 9, tell me what's on today". They run while Wisp is open and the Mac is awake, up to an hour late. Settings, By itself, lists them with a Remove button.
 - **Notes:** "Make a note called packing list with socks and a charger", "add eggs to my shopping note", "what does my trip note say?". It cannot delete, change or share a note. The first time, macOS shows where to allow it: System Settings, Privacy & Security, Accessibility.
-- **"Hey Wisp"** starts a conversation. Say it, then what you want, in one go or after a short pause. The creature listens, answers aloud, and listens again, so you just keep talking. A small bubble shows the latest words. There is no chat window to type in, but the conversation is saved with your other chats.
+- **"Hey Wisp"** starts a conversation. Say only that, and it says hi and waits. Or say it and what you want in one go. The creature listens, answers aloud, and listens again, so you just keep talking. A small bubble shows the latest words. There is no chat window to type in, but the conversation is saved with your other chats.
 - **End the conversation** with "thanks", "bye" or "that's all", by saying nothing for 8 seconds, or with End, Esc or a click on the creature. Say "Hey Wisp" while it is thinking to interrupt it.
 - For "Hey Wisp" the microphone stays on while Wisp is open, and macOS shows its orange dot. Only the first second after a pause is checked, on this Mac, and forgotten at once. Settings, Voice, turns it off. It works once you have allowed the microphone.
 - **Mute it:** click the loudspeaker beside the microphone, or say "mute". It still listens and does things, but answers only on the screen. "Unmute" or another click brings the voice back.
@@ -64,7 +64,8 @@ uv run python app/main.py
 - **Voice settings:** switch voice off completely, mute the answers, choose one of six voices, or have it stop listening after each answer.
 - Your voice stays on this Mac. It is turned into text here, never saved as a recording, and the part that listens has no internet access. An approval card always needs a click: saying "yes" does nothing.
 - **Websites:** "open Chrome, open YouTube and search for lofi beats". Clear requests like this happen at once, without the model. Settings has your browser of choice.
-- **Reading mail:** "do I have any new mails?", "what did Priya write me?". Wisp reads them from Apple's Mail app, on this Mac. Your account has to be in the Mail app: open it and sign in there once. The first time, macOS asks whether Wisp may use Mail. It cannot send, move or delete mail.
+- **Reading mail:** "do I have any new mails?", "what did Priya write me?". Wisp reads them from Apple's Mail app, on this Mac. Your account has to be in the Mail app: open it and sign in there once. The first time, macOS asks whether Wisp may use Mail. It cannot send or delete mail.
+- **Sorting mail:** "sort my mail" puts your unread mail into four folders in the Mail app: Action needed, Waiting, Read later and Receipts. Codes, sign-in alerts and friendly messages stay in the inbox, and so does everything it is unsure about. It takes up to 50 mails at a time. Say "sort all my mail" to include mail you have read, and "put my mail back" to undo the last sorting. Then ask "is there anything I have to pay?". New, so check its work: it was right for 79 of 80 made-up mails, but nobody has tried it on a real account yet.
 - **In any app:** "what does this page say?", "click Results", "type physics in the search box and press Enter". It only clicks what you name, and shows you a card for anything else. It works in the window in front, without moving your mouse. Password apps, Terminal and System Settings are off limits. It needs the same Accessibility switch as Notes. Tried in a practice window with the same engine as Safari; Chrome is not tested.
 - **Pages with a sign-in:** "open my college portal and tell me my attendance". It stops at the sign-in page and waits. Sign in yourself, then say "Hey Wisp, I'm signed in, go on". It never reads or types a password.
 - **Big jobs:** "make me a study plan for my physics exam on 12 January". A small model does this badly, so Wisp opens ChatGPT or Claude with your request already written. Only that text is sent. It uses the one you named last, or the one chosen in Settings.
@@ -77,10 +78,10 @@ uv run python app/main.py
 - **It still asks for a click** if it has read a file, a web page or your calendar in this chat and then wants to do something you did not say yourself, because text in there could try to steer it. Opening an app, tasks and events never need one. To get a card for every action, switch on "Ask me before every action" in Settings. Return never approves a card.
 - **Activity** (bottom left) lists what it did, what was refused and what you turned down. Deleting a chat does not clear it.
 - It remembers across all your chats. Before answering, it looks for earlier messages that share words with your question, so mention the subject ("my jackets supplier", not "that guy"). A grey "Remembered…" line shows exactly what it used. Deleting a chat makes it forget that chat.
-- The first time, you choose a companion: **Tumbri**, **Pyrel** or **Aqualin**. It drops in at the bottom right of your desktop and shows what Wisp is doing. Drag it anywhere and let go: it falls to the bottom of the screen, and lands harder the higher you dropped it. Right-click for sizes and Hide.
+- The first time, you choose a companion: **Tumbri**, **Pyrel** or **Aqualin**. It drops in at the bottom right of your desktop, always looks into the screen, and shows what Wisp is doing. Drag it anywhere and let go: it falls to the bottom of the screen, and lands harder the higher you dropped it. Right-click for sizes and Hide.
 - **Settings** (bottom left, or ⌘,) has light and dark mode, the character and its size, what it calls you, what you call it, and how it sounds. "Anything else I should know?" is for facts and wishes such as "I'm a student" or "no emoji".
-- **Click the creature** and a speech bubble opens over its head to talk in. Click again, press Esc or × to close it. It shows the same chats as the full window. Double-click opens the full window. Stroke it up and down, without pressing, to pet it. Clicking it while it sleeps startles it.
-- **Feed it:** drag the berry from the menu bar onto the desktop and let go to throw it, or click the berry to toss one. The berry comes to rest at the bottom of the screen, and the creature goes to get it.
+- **Click the creature** once and you startle it. Click it a second time, within 20 seconds, and a speech bubble opens over its head to talk in. Click again, press Esc or × to close it. It shows the same chats as the full window, which opens with a right-click, **Open full chat**. Stroke it up and down, without pressing, to pet it.
+- **Feed it:** the berry hangs at the top of the screen, just left of the camera. Drag it onto the desktop and let go to throw it, or click it to toss one. **Toss a berry** is in the right-click menu of the creature too. The berry comes to rest at the bottom of the screen, and the creature goes to get it.
 - Click a grey line such as "Read orders.xlsx" to see exactly what it found.
 - The model uses about 3.5 GB while it answers and gives it back after 1 idle minute, or 10 seconds if your other apps are short of memory. It starts waking when you begin typing, which takes about a second. The first time, or after an update or a change to the folders or how it talks, it takes a few seconds more. During a conversation it stays awake.
 
@@ -148,7 +149,7 @@ In `records/results` you then find `summary.md` (how much worked and how fast), 
 | `app/actions.py` | Everything that changes something, and the card that shows it |
 | `app/shortcuts.py` | Clear everyday requests that need no model |
 | `app/hands.py` | Works in other apps: reads a window, clicks, types, and writes notes |
-| `app/mail.py` | Reads mail from Apple's Mail app |
+| `app/mail.py` | Reads and sorts mail in Apple's Mail app |
 | `app/apps.py` | Which apps are open, when you last used them, and closing them |
 | `app/routines.py` | The morning briefing, routines, and opening at login |
 | `app/plans.py` | Reminders, calendar, and understanding dates |
@@ -156,7 +157,7 @@ In `records/results` you then find `summary.md` (how much worked and how fast), 
 | `app/web.py` | Searches the web and reads public pages |
 | `app/safety.py` | Decides which folders and files are allowed, and locks commands in a sandbox |
 | `app/companion.py` | The creature's own window: place, size, touch and status, and the speech bubble |
-| `app/berry.py` | The berry in the menu bar and how it flies |
+| `app/berry.py` | The berry at the top of the screen and how it flies |
 | `app/fall.py` | How fast it falls, how hard it lands and how high it bounces |
 | `app/travel.py` | The short-lived window in which the creature travels to a berry |
 | `app/model.py` | Starts, stops and talks to the model |
@@ -173,7 +174,7 @@ In `records/results` you then find `summary.md` (how much worked and how fast), 
 | `make_installer.py` | Makes the disk image for testers, in `dist/` |
 | `read_records.py` | For whoever runs a test: opens what testers send and makes the tables |
 | `testing/`, `records/` | The lock and Google's file for testers, and what they sent back. Git ignores both |
-| `tests/` | Checks for the safety rules, tools, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines, testing, companion and its falls |
+| `tests/` | Checks for the safety rules, tools, mail, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines, testing, companion and its falls |
 | `config.json` | The folders you allowed |
 | `docs/` | The plan, companion spec, design boards and development log |
 | `models/` | The model file, and the voice files in `voice/` |
@@ -184,7 +185,7 @@ In `records/results` you then find `summary.md` (how much worked and how fast), 
 - **The Dock shows an old picture for Wisp:** the Dock keeps its own copies. While Wisp is open it shows the right one. If the old one returns when Wisp is closed, run `killall Dock`, which only restarts the Dock.
 - **The model could not start:** read `data/model.log`.
 - **Answers get slower over time:** a MacBook Air has no fan, so it slows down as it warms up. It recovers after a short rest.
-- **No berry in the menu bar:** a full menu bar hides icons behind the notch. Quit another menu bar app, or use **Toss a berry** in Settings.
+- **No berry at the top:** it hangs just left of the camera, and is hidden while an app fills the whole screen. On a screen without a camera notch it is among the icons at the top right. **Toss a berry** in the creature's right-click menu always works.
 - **macOS asks about access to Downloads or Documents:** choose Allow, or Wisp cannot see that folder.
 - **It does not hear you, or cannot see your calendar:** open Wisp from Applications, not from Terminal, then allow it in System Settings, Privacy & Security, under Microphone, Calendars or Reminders. If it hears you badly, raise the input volume in System Settings, Sound, Input.
 - **"Your Mac ran out of memory for the model":** close some browser tabs or apps, then send the message again. Safari tabs are usually the biggest.

@@ -52,7 +52,7 @@ INFO = {
     "NSMicrophoneUsageDescription": "Wisp listens for your questions and for “Hey Wisp”. Your voice stays on this Mac.",
     "NSCalendarsFullAccessUsageDescription": "Wisp shows your day and adds events you approve to its own calendar.",
     "NSRemindersFullAccessUsageDescription": "Wisp shows your tasks and adds ones you approve to its own list.",
-    "NSAppleEventsUsageDescription": "Wisp reads your mail in the Mail app when you ask about it. It stays on this Mac, and Wisp cannot send or delete mail.",
+    "NSAppleEventsUsageDescription": "Wisp reads and sorts your mail in the Mail app when you ask. It stays on this Mac, and Wisp cannot send or delete mail.",
 }
 
 

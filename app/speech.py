@@ -30,6 +30,7 @@ PAUSE = int(0.8 * RATE)  # this much silence after speaking means the question i
 PATIENCE = 8 * RATE  # with no speech at all for this long, the microphone closes
 CALL = re.compile(r"^\W*(?:hey|hay|he|hi|ok|okay)\W*(?:(?:wisps?|whisps?|whisper|wiss?|wish|whisk)\b|wis(?=play\b))\W*", re.I)  # "Hey Wisp", also a little misheard
 HINT = "Hey Wisp, are you there?"  # so that Whisper knows how the name is spelled
+NOTHING_MORE = re.compile(r"\W*(?:are you there)?\W*", re.I)  # after "Hey Wisp"; Whisper sometimes finishes the hint by itself
 GLANCE = int(1.2 * RATE)  # this much is enough to know whether someone starts with "Hey Wisp"
 BREAK = int(0.5 * RATE)  # and only what comes after this much silence is a start
 IDLE_SECONDS = 30  # then this process ends and its 600 MB are free again
@@ -73,12 +74,16 @@ class Ear:
     """The microphone is open between listen() and finish() or cancel(), and after wait(), while it waits for "Hey Wisp".
     The sound stays in memory, only until it is written down."""
 
-    def __init__(self, talking=lambda: False):
+    def __init__(self, mouth=None):
         self._mic, self._changing = None, threading.Lock()
         self._turn = 0  # which question this is, so that a cancelled one is never answered
         self._held = False  # while the button is held it waits, otherwise it notices by itself when the question is complete
         self._waiting = False  # for "Hey Wisp"
-        self._talking = talking  # whether Wisp is talking itself
+        self._mouth = mouth
+
+    def _talking(self):
+        """Whether Wisp is talking itself."""
+        return bool(self._mouth and self._mouth.busy())
 
     def busy(self):
         return self._mic is not None and not self._waiting
@@ -193,27 +198,45 @@ class Ear:
     def _follow(self, turn, sound, called=False):
         """Follow one question from the first word to the written text."""
         ear, at, since, words, text = silero(), 0, 0, None, ""
+        greeting = greeted = False  # whether Wisp is about to say hi, and whether it is saying it
 
-        def said():
+        def said(hint=""):
             part = sound[max(words[0] - AROUND, 0) : words[1] + AROUND]
-            for names in (self._names, ""):  # now and then the names confuse Whisper, and it writes nothing or only a dot
+            for names in (f"{hint} {self._names}".strip(), hint):  # now and then the names confuse Whisper, and it writes nothing or only a dot
                 if re.search(r"\w", text := write_down(part, names)):
                     return text
             return ""
 
+        def after_call():
+            """What was said after "Hey Wisp", or nothing. That it was said is known by now, so it is taken off even if it was misheard."""
+            heard = said(HINT)
+            rest = CALL.sub("", heard)
+            if rest == heard:
+                rest = "" if words[1] - words[0] < GLANCE else re.sub(r"^\W*\w+\W+\w+\W*", "", heard)
+            return "" if NOTHING_MORE.fullmatch(rest) else rest
+
         for block in self._blocks(turn, sound):
-            ear.accept_waveform([sample / 32768 for sample in block])
             at += BLOCK
+            if greeting and self._mouth and self._mouth.playing():  # its own voice, not the user's
+                greeted = True
+                continue
+            if greeted:
+                ear, words, since, greeting, greeted = silero(), None, at, False, False
+            ear.accept_waveform([sample / 32768 for sample in block])
             if ear.is_speech_detected():
                 words = (words or (at,))[0], at
+                if greeting and self._mouth:  # the user goes on already, so it says nothing
+                    self._mouth.hush()
+                greeting = False
             if self._mic and at % (3 * BLOCK) == 0:
                 tell("level", value=round(min(max(map(abs, block)) / 12000, 1), 2))
             silent = at - words[1] > PAUSE if words else at - since > PATIENCE
             if at - since > LONGEST or silent and not self._held:
                 if called and words:
-                    called, text = False, CALL.sub("", said())
-                    if not text:  # that was only "Hey Wisp", and the question comes now
-                        words, since = None, at
+                    called, text = False, after_call()
+                    if not text:  # that was only "Hey Wisp": it says hi, and the question comes now
+                        words, since, greeting = None, at, True
+                        tell("hello")
                         continue
                 self.finish()
         if turn == self._turn and words and not text:  # Whisper makes words up when there are none, so it only gets speech
@@ -236,6 +259,9 @@ class Mouth:
     def busy(self):
         return self._loudspeaker is not None or not self._sentences.empty()
 
+    def playing(self):
+        return self._loudspeaker is not None
+
     def heavy(self):
         """Whether it holds the memory it needs for speaking."""
         return self._kokoro is not None
@@ -246,6 +272,11 @@ class Mouth:
     def warm(self):
         """Load Kokoro while the model is still thinking, so that the first sentence comes sooner."""
         self._sentences.put((self._turn, "", None))
+
+    def greet(self, text, speaker):
+        """Say hi while the microphone is open. After it, it is the user's turn."""
+        self.say(text, speaker)
+        self._sentences.put((self._turn, None, "listening"))
 
     def end(self):
         """That was the last sentence. Tells when all of it has been heard."""
@@ -355,8 +386,8 @@ def write_down(sound, names=""):
 
 def main():
     mouth = Mouth()
-    ear = Ear(talking=mouth.busy)
-    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "wait", "hold", "finish", "cancel")), (mouth, ("warm", "say", "end", "hush"))) for name in names}
+    ear = Ear(mouth)
+    orders = {name: getattr(part, name) for part, names in ((ear, ("listen", "wait", "hold", "finish", "cancel")), (mouth, ("warm", "say", "greet", "end", "hush"))) for name in names}
     used = [time.monotonic()]
 
     def rest():
