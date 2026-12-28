@@ -153,6 +153,7 @@ def copy_python():
     for licence in packages.glob("*.dist-info/licenses/*"):
         shutil.copyfile(licence, FILES / "licences" / f"{licence.parent.parent.name.split('-')[0]}.txt")
     shutil.copyfile(Path(sysconfig.get_path("stdlib")) / "LICENSE.txt", FILES / "licences" / "python.txt")
+    shutil.copyfile(HERE / "docs" / "espeak-ng-licence.txt", FILES / "licences" / "espeak-ng.txt")  # it is inside sherpa-onnx, which does not bring this along
     library = Path(sysconfig.get_config_var("PYTHONFRAMEWORKPREFIX"), sysconfig.get_config_var("LDLIBRARY"))
     shutil.copyfile(library, LIBRARIES / "libpython.dylib")
     run("install_name_tool", "-id", "@executable_path/../Frameworks/libpython.dylib", LIBRARIES / "libpython.dylib")

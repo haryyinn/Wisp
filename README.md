@@ -8,11 +8,37 @@ A private assistant that runs on your Mac, with a small animated creature on you
 
 ## Set it up on a new Mac
 
-It needs a Mac with Apple silicon and about 8 GB of free disk space. It has been tested on one Mac, a MacBook Air M5 with 16 GB of memory. The model needs about 3.5 GB while it is awake, so 8 GB of memory should be enough, but nobody has tried that yet. There is no Windows version.
+It needs a Mac with an Apple chip (M1 or newer) and 10 GB of free disk space. It has been tested on one Mac, a MacBook Air M5 with 16 GB of memory and macOS 26. The model needs about 3.5 GB while it is awake, so 8 GB of memory should be enough, but nobody has tried that yet. There is no Windows version.
 
-1. Install the tools: `brew install uv llama.cpp whisper.cpp`
-2. Download `Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf` (6.2 GB) from [NVIDIA on Hugging Face](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB) and put it in a folder named `models` inside this project.
-3. To talk to it, download the voice files (about 320 MB) from inside this project. Without them everything else still works.
+Everything below happens in **Terminal**: open it with Spotlight (⌘ and Space, then type "Terminal"). Copy one line at a time, press Return, and wait until it is done.
+
+### 1. Install the tools
+
+Homebrew installs the rest. If you do not have it, copy the command from [brew.sh](https://brew.sh) into Terminal. It asks for your Mac's password and can take several minutes. At the end it shows a few lines under **Next steps**: run those too, or the next command is not found.
+
+```bash
+brew install uv llama.cpp whisper.cpp python@3.12
+```
+
+### 2. Get Wisp
+
+This puts it in a folder named `Wisp` in your home folder. The app runs from there, so keep the folder.
+
+```bash
+git clone https://github.com/haryyinn/Wisp.git ~/Wisp
+```
+```bash
+cd ~/Wisp
+```
+```bash
+uv sync --python /opt/homebrew/bin/python3.12
+```
+
+Run everything that follows in the same Terminal window. In a new one, start with `cd ~/Wisp` again.
+
+### 3. Get the voices
+
+About 320 MB. Without them you can still type, but not talk.
 
 ```bash
 mkdir -p models/voice
@@ -27,17 +53,35 @@ curl -L -o models/voice/silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/re
 curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2 | tar xj -C models/voice && mv models/voice/kokoro-int8-multi-lang-v1_0 models/voice/kokoro
 ```
 
-Your chats, settings and allowed folders stay in `data/` and `config.json`, which git ignores.
-
-## Start it
-
-Make the app once. After that, open **Wisp** from Applications, Launchpad or Spotlight, like any other app.
+### 4. Make the app
 
 ```bash
 uv run python make_app.py
 ```
 
-The app is small and runs the files in this folder, so keep the folder. If you move it, make the app again; macOS then asks for its permissions once more. This needs Python from Homebrew (`brew install python@3.12`).
+Now open **Wisp** from Applications, Launchpad or Spotlight, like any other app. You no longer need Terminal.
+
+### 5. Get the model
+
+The first time, Wisp offers to download its language model (6.2 GB, from [NVIDIA on Hugging Face](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB)). Click the button and leave Wisp open. It goes on after a break. Until it is there, Wisp only does simple things, such as opening apps.
+
+macOS asks for the microphone, calendar, reminders and Mail the first time Wisp needs each of them. You can say no: only that part then does not work.
+
+### Later
+
+- **Get the newest version:** run these in `~/Wisp`, then close Wisp and open it again.
+
+```bash
+git pull
+```
+```bash
+uv sync
+```
+
+- **If you move the folder,** make the app again (step 4). macOS then asks for its permissions once more.
+- Your chats, settings and allowed folders stay in `data/` and `config.json` in that folder, which git ignores.
+
+## Use it
 
 For finding problems you can start it from Terminal, but macOS may then refuse the microphone, calendar and reminders without asking.
 
@@ -125,7 +169,7 @@ After about a minute you have `dist/Wisp Beta.dmg` (340 MB). Do the steps above 
 - **Then they sign in and agree, and Wisp asks to download its language model** (6.2 GB). It goes on after a break, and a file that is not exactly the right one is thrown away.
 - **What is in it:** Wisp, Python, the engines and the voices. Your chats, settings and key are not, and the builder stops if it finds your key or your folder's name in it.
 - **It is a separate app** called Wisp Beta. It keeps its things in `~/Library/Application Support/Wisp`, so you can try it beside your own Wisp.
-- **Licences** are in the app under `Contents/Resources/licences`. One part of the voice, eSpeak NG, has the GPL 3, which has rules for passing it on. Read them before you offer the app to everyone.
+- **Licences** are in the app under `Contents/Resources/licences`. One part of the voice, eSpeak NG, has the GPL 3, which has rules for passing it on. Its text and the address of its source are packed in. Read the rules before you offer the app to everyone.
 
 ### When files come back
 

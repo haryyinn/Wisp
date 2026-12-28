@@ -2,6 +2,12 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 28 December 2026 · Setup steps that begin at the beginning
+
+- README: the steps now start with Homebrew and downloading the project, and name the Python that is needed. The model no longer has to be fetched by hand, because Wisp offers it on the first start.
+- The installer brings the licence of eSpeak NG, the voice part with the GPL 3, and the address of its source. That was missing.
+- Checked: the README's own commands, taken from the file and run on a fresh copy from GitHub. The app was built, started hidden with an empty home folder, and offered to get the model. Not run again there: installing the Homebrew tools and downloading the voices. Nobody has done it on another Mac yet.
+
 ## 28 December 2026 · Mail sorting, a hello for "Hey Wisp", and a berry you can see
 
 | Asked for | What was wrong or missing | Now |
