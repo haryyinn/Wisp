@@ -2,6 +2,15 @@
 
 Newest first. What was built, why, and what was checked.
 
+## 28 December 2026 · Licences, and an installer that anyone can download
+
+- **Wisp's code is now under the GPL 3 or later** (`LICENSE`). The voice uses sherpa-onnx, which has eSpeak NG built in, and that is GPL 3. [The GPL's own answers](https://www.gnu.org/licenses/gpl-faq.html#IfLibraryIsGPL) say that a program linked to a GPL library is under the GPL as a whole.
+- **The drawings, logo and boards are not.** They may be passed on unchanged as a part of Wisp, and that is all. The GPL does not ask for more, and this can still be opened later, while the other way round is not possible.
+- `licences/` (new) has an overview and the texts that were missing: ONNX Runtime, PortAudio, the parts inside sherpa-onnx and llama.cpp, the voice files. `make_installer.py` also takes the licence of every Homebrew library along, and stops if one has none.
+- 13 Windows files of the packages are no longer in the installer. Nothing on a Mac used them, and some had licences of their own.
+- Testers see a GitHub name and the Issues page instead of a private name and address, by the user's decision. `without-google` leaves Google sign-in out, because Google shows the support e-mail to everyone who signs in.
+- The terms say that Wisp is free software and can be used without the test. The text changed, so everyone is asked again.
+
 ## 28 December 2026 · Setup steps that begin at the beginning
 
 - README: the steps now start with Homebrew and downloading the project, and name the Python that is needed. The model no longer has to be fetched by hand, because Wisp offers it on the first start.

@@ -22,12 +22,13 @@ import record
 
 DIST = HERE / "dist"
 NAME = "Wisp Beta"
+PAGE = "https://github.com/haryyinn/Wisp"
 APP = DIST / "image" / f"{NAME}.app"
 INSIDE = APP / "Contents"
 PROGRAMS, LIBRARIES, FILES = INSIDE / "MacOS", INSIDE / "Frameworks", INSIDE / "Resources"
 PYTHON = FILES / "python" / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}"
 OLDEST = "26.0"  # Homebrew made the engines for this macOS, so they do not start on an older one
-FOR_TESTERS = ("lock.pem", "maker.json", "google.json")
+FOR_TESTERS = ("lock.pem", "maker.json") if "without-google" in sys.argv else ("lock.pem", "maker.json", "google.json")
 VOICES = ("ggml-small.en-q5_1.bin", "silero_vad.onnx", "kokoro")
 BREW, NOWHERE = b"/opt/homebrew", b"/var/empty/no"  # as long as each other. macOS keeps /var/empty empty, and nobody can write there
 NOT_NEEDED = ("test", "idlelib", "lib2to3", "ensurepip", "tkinter", "turtledemo", "pydoc_data", "turtle.py", "site-packages", "__pycache__", "config-*", "EXTERNALLY-MANAGED", "_tkinter*", "_gdbm*", "readline*", "sitecustomize.py", "_test*", "_ctypes_test*", "xx*")
@@ -90,14 +91,19 @@ You need a Mac with an Apple chip (M1 or newer), macOS {OLDEST.split(".")[0]} or
 1. Drag "{NAME}" onto the Applications folder beside it.
 2. Open {NAME} from Applications. Your Mac says it cannot check the app. That is because this test version is not registered with Apple. Click Done.
 3. Open System Settings, then Privacy & Security, and scroll down to Security. Beside the line about {NAME}, click Open Anyway, and enter your Mac password.
-4. Wisp starts. Sign in with Google, read the terms, and click Agree and start. You do this only once.
+4. Wisp starts. Say who you are, read the terms, and click Agree and start. You do this only once.
 5. It asks to download its language model (6.2 GB). You can use your Mac while it does.
 
-Do this only if you got this file straight from the person who asked you to test Wisp. If you are not sure, ask them.
+Do this only if you got this file from {PAGE}/releases, or straight from the person who asked you to test Wisp.
 
 To remove Wisp, use "Stop and delete" under Testing, then put {NAME} in the Trash, and also the folder Wisp in:
 ~/Library/Application Support
 (In Finder, choose Go, then Go to Folder, and paste that line.)
+
+Wisp is free software under the GNU General Public License, version 3 or later, without any warranty. "Licence.txt" has all of it.
+The code: {PAGE}
+What others made, with their licences and where the source is: {PAGE}/tree/main/licences
+All these texts are also in the app: right-click {NAME}, Show Package Contents, Contents, Resources, licences.
 """
 
 
@@ -106,8 +112,10 @@ def main():
     if missing:
         raise SystemExit("These are needed first (README.md says how to get them):\n" + "\n".join(missing))
     shutil.rmtree(DIST, ignore_errors=True)
-    for folder in (PROGRAMS, LIBRARIES, FILES / "licences"):
+    for folder in (PROGRAMS, LIBRARIES):
         folder.mkdir(parents=True)
+    copy(HERE / "licences", FILES / "licences")  # those that the parts below do not bring along
+    shutil.copyfile(HERE / "LICENSE", FILES / "licences" / "wisp.txt")
     copy_wisp()
     copy_python()
     copy_engines()
@@ -121,11 +129,12 @@ def main():
 def make_image():
     image = DIST / f"{NAME}.dmg"
     (DIST / "image" / "How to open Wisp.txt").write_text(HOW_TO_OPEN)
+    shutil.copyfile(HERE / "LICENSE", DIST / "image" / "Licence.txt")
     (DIST / "image" / "Applications").symlink_to("/Applications")
     run("hdiutil", "create", "-quiet", "-volname", NAME, "-srcfolder", DIST / "image", "-format", "ULMO", image)
     print(f"Made {image} ({image.stat().st_size / 1e6:.0f} MB)")
     for name, without in (("maker.json", "Testers will see “the person who gave you Wisp” instead of your name. Run: uv run python read_records.py setup"), ("google.json", "Testers will type their address and nobody checks it. README.md says how to set up Google sign-in.")):
-        if not (record.TESTING / name).exists():
+        if not (FILES / "testing" / name).exists():
             print(f"Note: {without}")
 
 
@@ -149,11 +158,10 @@ def copy_wisp():
 def copy_python():
     copy(Path(sysconfig.get_path("stdlib")), PYTHON, NOT_NEEDED)
     packages = HERE / ".venv" / "lib" / PYTHON.name / "site-packages"
-    copy(packages, PYTHON / "site-packages", ("*.dist-info", "__pycache__", "_virtualenv*", "__pyinstaller", "pycparser", "libsherpa-onnx-c*"))
+    copy(packages, PYTHON / "site-packages", ("*.dist-info", "__pycache__", "_virtualenv*", "__pyinstaller", "pycparser", "libsherpa-onnx-c*", "*.dll", "*.jar"))
     for licence in packages.glob("*.dist-info/licenses/*"):
         shutil.copyfile(licence, FILES / "licences" / f"{licence.parent.parent.name.split('-')[0]}.txt")
     shutil.copyfile(Path(sysconfig.get_path("stdlib")) / "LICENSE.txt", FILES / "licences" / "python.txt")
-    shutil.copyfile(HERE / "docs" / "espeak-ng-licence.txt", FILES / "licences" / "espeak-ng.txt")  # it is inside sherpa-onnx, which does not bring this along
     library = Path(sysconfig.get_config_var("PYTHONFRAMEWORKPREFIX"), sysconfig.get_config_var("LDLIBRARY"))
     shutil.copyfile(library, LIBRARIES / "libpython.dylib")
     run("install_name_tool", "-id", "@executable_path/../Frameworks/libpython.dylib", LIBRARIES / "libpython.dylib")
@@ -188,11 +196,22 @@ def bring_libraries(source, copied):
             if not found.exists():  # it is one of the parts that several engines share
                 found = Path("/opt/homebrew/opt/ggml/lib") / found.name
             shutil.copyfile(found.resolve(), target)
+            bring_licence(found.resolve().parent.parent)
             bring_libraries(found, target)
             run("install_name_tool", "-id", f"@executable_path/../Frameworks/{target.name}", target)
         run("install_name_tool", "-change", needed, f"@executable_path/../Frameworks/{target.name}", copied)
     for place in re.findall(r"cmd LC_RPATH\n.*\n\s+path (.+) \(offset", run("otool", "-l", copied)):
         run("install_name_tool", "-delete_rpath", place, copied)
+
+
+def bring_licence(package):
+    """The licence of a library from Homebrew. Its folder there is named after the version, in one with the name of the library."""
+    name = package.parent.name
+    texts = [path.read_text() for path in sorted(package.iterdir()) if re.match("LICENSE|COPYING|COPYRIGHT", path.name, re.I) and "GPL" not in path.name]  # XZ: the GPL is only for its tools
+    if not texts and name != "sqlite":  # public domain
+        raise SystemExit(f"There is no licence for {name}, which would be in the installer. Put its text into the folder licences.")
+    if texts:
+        (FILES / "licences" / f"{name}.txt").write_text("\n\n".join(texts))
 
 
 def make_program():

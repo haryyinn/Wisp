@@ -31,6 +31,7 @@ TOLD = {
         "A test version. It makes mistakes, so check anything that matters",
         "It does what you ask on this Mac straight away, such as opening apps and changing files. Deleted files go to the Trash",
         "It works on this Mac. It goes online for questions that need it, to download its model, and to sign you in",
+        "It is free software (GNU GPL 3), without any warranty. The code is at github.com/haryyinn/Wisp. Set up from there, it works without this test and these terms",
     ),
     "What is written down": (
         "What you ask Wisp, as text, whether you type or speak",

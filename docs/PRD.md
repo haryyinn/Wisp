@@ -232,6 +232,7 @@ Wisp can start when you log in (off until you switch it on in Settings) and keep
 - Nothing is uploaded. The tester saves a file that only the key of whoever runs the test can open, and sends it.
 - `read_records.py` turns the files into a summary, two tables and training examples. A feedback form comes later.
 - `make_installer.py` makes a disk image with everything except the language model: a sealed app that needs no Terminal, Python or Homebrew. The model is fetched on the first start, after a click, and used only if it is exactly the right file. Until then Wisp does what needs no model.
+- Since 28 December the installer is for everyone, on the Releases page. The code is under the GPL 3 or later, because the voice part eSpeak NG is. The drawings are not. `licences/` has every text.
 - It needs macOS 26, because Homebrew's engines are built for it. Without Apple's paid certificate, testers have to allow the app once in System Settings.
 
 ### Built-in tools

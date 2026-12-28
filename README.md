@@ -6,7 +6,13 @@ A private assistant that runs on your Mac, with a small animated creature on you
 
 ![Tumbri, Pyrel and Aqualin fetching a berry in leaves, flames and water](docs/companion-travel.gif)
 
-## Set it up on a new Mac
+## The easy way: the installer
+
+Download **Wisp-Beta.dmg** (about 340 MB) from the [Releases page](https://github.com/haryyinn/Wisp/releases), open it, and follow `How to open Wisp.txt` in it. No Terminal needed. It needs an Apple chip (M1 or newer), macOS 26 or newer, and 10 GB of free space.
+
+It is a test version. Before it does anything, it asks who you are and shows its terms, because it keeps a record of what you ask it, on your Mac. Nothing is sent by itself. If you do not want that, set Wisp up from its code instead.
+
+## Set it up from the code
 
 It needs a Mac with an Apple chip (M1 or newer) and 10 GB of free disk space. It has been tested on one Mac, a MacBook Air M5 with 16 GB of memory and macOS 26. The model needs about 3.5 GB while it is awake, so 8 GB of memory should be enough, but nobody has tried that yet. There is no Windows version.
 
@@ -131,7 +137,7 @@ uv run python app/main.py
 
 ## Test it with other people
 
-People you invite can help find problems. In the copy they get, nothing works until they sign in, tick the boxes and click **Agree and start**. They do this once, and again only if you change the terms. Your own Wisp asks you too, as soon as the lock below exists. If you got Wisp from GitHub, you never see any of this.
+People you invite can help find problems. In the copy they get, nothing works until they sign in, tick the boxes and click **Agree and start**. They do this once, and again only if you change the terms. Your own Wisp asks you too, as soon as the lock below exists. If someone sets Wisp up from its code, they never see any of this.
 
 **What it keeps:** what they asked, what Wisp did with which tools, the answer, whether it worked, why not, how many seconds it took, and faults in the microphone or the window. Under each answer they can say whether it really worked. It is one file on their Mac, `data/test-record.jsonl`, with one line for each task.
 
@@ -141,7 +147,7 @@ People you invite can help find problems. In the copy they get, nothing works un
 
 ### Before you invite anyone
 
-1. Make the key and say who you are. Testers see your name and how to reach you.
+1. Make the key and say who you are. Testers see this name and how to reach you, so for an installer that everyone can download, use a name and a page that may be public.
 
 ```bash
 uv run python read_records.py setup
@@ -150,6 +156,7 @@ uv run python read_records.py setup
 2. Keep a copy of `data/unlock.pem` somewhere safe, and give it to nobody. Without it nobody can open what testers send; with it anyone can.
 3. Set up Google sign-in. Until then testers type their address, and it is marked as not checked.
    - Open the [Google Auth Platform](https://console.cloud.google.com/auth), make a project, and fill in the app's name and your address. Choose **External** as the audience.
+   - Google shows the **support e-mail** to everyone who signs in. If yours should stay private, make a [Google Group](https://groups.google.com) and choose its address there.
    - Under **Clients**, create one of the type **Desktop app** and download its JSON file.
    - Put that file into the folder `testing` and name it `google.json`.
    - Wisp asks Google only for name and address, so [Google's rules](https://support.google.com/cloud/answer/15549945) need no list of testers and show no warning.
@@ -162,14 +169,20 @@ Never send someone this whole folder: `data/` holds your own chats and the key. 
 uv run python make_installer.py
 ```
 
-After about a minute you have `dist/Wisp Beta.dmg` (340 MB). Do the steps above first, because your name and Google sign-in are packed into it. Send only this file, straight to each tester.
+After about a minute you have `dist/Wisp Beta.dmg` (340 MB). Do the steps above first, because the name, the contact and Google sign-in are packed into it. This is the only file to give to others.
+
+To leave Google sign-in out, so that nobody sees your support e-mail there, use this instead. Testers then type their name and address, and nobody checks them.
+
+```bash
+uv run python make_installer.py without-google
+```
 
 - **They need** an Apple chip, macOS 26 or newer and 10 GB of free space. They need no Terminal, Python or Homebrew.
 - **The first time, macOS refuses to open it**, because it is not registered with Apple. `How to open Wisp.txt` in the disk image says what to do: System Settings, Privacy & Security, **Open Anyway**. Only Apple's paid [Developer Program](https://developer.apple.com/programs/) makes that step go away.
 - **Then they sign in and agree, and Wisp asks to download its language model** (6.2 GB). It goes on after a break, and a file that is not exactly the right one is thrown away.
 - **What is in it:** Wisp, Python, the engines and the voices. Your chats, settings and key are not, and the builder stops if it finds your key or your folder's name in it.
 - **It is a separate app** called Wisp Beta. It keeps its things in `~/Library/Application Support/Wisp`, so you can try it beside your own Wisp.
-- **Licences** are in the app under `Contents/Resources/licences`. One part of the voice, eSpeak NG, has the GPL 3, which has rules for passing it on. Its text and the address of its source are packed in. Read the rules before you offer the app to everyone.
+- **Licences** are in the app under `Contents/Resources/licences`. The builder stops if a library has none. Wherever you offer the installer, also say where its code is: this project at the same version, and the two addresses at the top of [espeak-ng.txt](licences/espeak-ng.txt). The GPL asks for that for as long as you offer the file, so if one of these pages disappears, put the source somewhere else.
 
 ### When files come back
 
@@ -217,6 +230,7 @@ In `records/results` you then find `summary.md` (how much worked and how fast), 
 | `make_app.py` | Makes the app in Applications |
 | `make_installer.py` | Makes the disk image for testers, in `dist/` |
 | `read_records.py` | For whoever runs a test: opens what testers send and makes the tables |
+| `LICENSE`, `licences/` | Wisp's own licence, and those of everything others made |
 | `testing/`, `records/` | The lock and Google's file for testers, and what they sent back. Git ignores both |
 | `tests/` | Checks for the safety rules, tools, mail, internet, memory, settings, model, voice, websites, whiteboard, plans, apps, routines, testing, companion and its falls |
 | `config.json` | The folders you allowed |
@@ -240,3 +254,9 @@ In `records/results` you then find `summary.md` (how much worked and how fast), 
 ```bash
 uv run python -m unittest discover tests
 ```
+
+## Licence
+
+Wisp's code is free software under the [GNU General Public License](LICENSE), version 3 or any later version, without any warranty. The creatures, the logo and the design boards are not part of that: all rights reserved, but you may pass them on unchanged as a part of Wisp. [licences/](licences/README.md) has the details, and what others made.
+
+Copyright (C) 2026 haryyinn
